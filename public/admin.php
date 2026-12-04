@@ -450,15 +450,25 @@ try {
                     <table class="efetivo-table" id="tabelaMilitares">
                         <thead>
                             <tr>
-                                <th style="width: 15%;">SARAM</th>
-                                <th style="width: 35%;">Posto / Grad / Nome</th>
-                                <th style="width: 20%;">Seção</th>
-                                <th style="width: 15%;">Escala</th>
-                                <th style="width: 15%; text-align: center;">Ações</th>
+                                <th style="width: 12%;">SARAM</th>
+                                <th style="width: 31%;">Posto / Grad / Nome</th>
+                                <th style="width: 18%;">Seção</th>
+                                <th style="width: 12%;">Escala</th>
+                                <th style="width: 13%;">Perfil de Acesso</th>
+                                <th style="width: 14%; text-align: center;">Ações</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($militares as $m): ?>
+                            <?php foreach ($militares as $m): 
+                                $perf = 'auxiliar';
+                                if ((int)$m['is_admin'] === 1) {
+                                    $perf = 'admin';
+                                } elseif ((int)$m['is_admin'] === 2) {
+                                    $perf = 'chefia';
+                                } elseif ((int)$m['is_admin'] === 3) {
+                                    $perf = 'encarregado';
+                                }
+                            ?>
                                 <tr>
                                     <td><strong><?= htmlspecialchars($m['saram'] ?? '-') ?></strong></td>
                                     <td>
@@ -476,6 +486,9 @@ try {
                                         <?php else: ?>
                                             <span class="badge-escala escala-expediente">Expediente</span>
                                         <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <span class="badge-admin-profile <?= $perf ?>"><?= $perf ?></span>
                                     </td>
                                     <td style="text-align: center;">
                                         <div class="action-btn-group" style="justify-content: center;">

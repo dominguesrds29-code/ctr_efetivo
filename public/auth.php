@@ -41,12 +41,26 @@ function requireSstiOrAdmin() {
         exit;
     }
 
-    if (isset($_SESSION['user_perfil']) && $_SESSION['user_perfil'] === 'auxiliar' && !isAuxiliarSSTI()) {
-        session_unset();
-        session_destroy();
-        header("Location: login.php?error=" . urlencode("Acesso restrito aos auxiliares da SSTI ou perfil autorizado."));
+    $perfil = $_SESSION['user_perfil'] ?? '';
+    if ($perfil === 'admin') {
+        return;
+    }
+    if ($perfil === 'auxiliar' && isAuxiliarSSTI()) {
+        return;
+    }
+    if ($perfil === 'chefia') {
+        header("Location: dashboard.php?error=" . urlencode("Acesso restrito aos auxiliares da SSTI ou Administração."));
         exit;
     }
+    if ($perfil === 'encarregado') {
+        header("Location: index.php?error=" . urlencode("Acesso restrito aos auxiliares da SSTI ou Administração."));
+        exit;
+    }
+
+    session_unset();
+    session_destroy();
+    header("Location: login.php?error=" . urlencode("Acesso restrito aos auxiliares da SSTI ou perfil autorizado."));
+    exit;
 }
 
 function requireChefia() {

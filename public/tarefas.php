@@ -3,7 +3,7 @@
 // Sistema de Gestão de Tarefas com Prazo, Periodicidades e Entregas Críticas (DTCEA-SJ)
 
 require_once __DIR__ . '/auth.php';
-requireLogin();
+requireAdmin();
 
 $user = getCurrentUser();
 $isAdmin = ($user && $user['perfil'] === 'admin');
