@@ -163,3 +163,61 @@ function ensureTarefasTable($db) {
 
 ensureTarefasTable($db);
 
+function ensureFichasApresentacaoTable($db) {
+    static $checked = false;
+    if ($checked) return;
+    try {
+        $db->exec("CREATE TABLE IF NOT EXISTS `fichas_apresentacao` (
+            `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            `data_apresentacao` DATE NOT NULL,
+            `nome_completo` VARCHAR(255) NOT NULL,
+            `nome_guerra` VARCHAR(100) NULL,
+            `posto_grad` VARCHAR(50) NULL,
+            `especialidade` VARCHAR(50) NULL,
+            `endereco` VARCHAR(255) NULL,
+            `cidade` VARCHAR(100) NULL,
+            `cep` VARCHAR(20) NULL,
+            `tel_fixo` VARCHAR(30) NULL,
+            `tel_celular` VARCHAR(30) NULL,
+            `tel_recado` VARCHAR(30) NULL,
+            `responsavel_recado` VARCHAR(150) NULL,
+            `identidade` VARCHAR(50) NULL,
+            `cpf` VARCHAR(20) NULL,
+            `emails` VARCHAR(255) NULL,
+            `saram` VARCHAR(30) NULL,
+            `banco_nome` VARCHAR(100) NULL,
+            `banco_numero` VARCHAR(20) NULL,
+            `agencia` VARCHAR(30) NULL,
+            `conta_corrente` VARCHAR(40) NULL,
+            `dependentes` TEXT NULL,
+            `rc_ra` VARCHAR(60) NULL,
+            `vacina_covid` VARCHAR(10) NULL DEFAULT '',
+            `vacina_covid_doses` VARCHAR(20) NULL,
+            `pis_pasep` VARCHAR(40) NULL,
+            `tipo_sanguineo` VARCHAR(15) NULL,
+            `antiga_om` VARCHAR(120) NULL,
+            `arranchado` VARCHAR(10) NULL DEFAULT '',
+            `telefone_antiga_om` VARCHAR(30) NULL,
+            `data_nascimento` DATE NULL,
+            `data_praca` DATE NULL,
+            `ult_promocao` DATE NULL,
+            `acidente_avisar_nome` VARCHAR(255) NULL,
+            `acidente_parentesco` VARCHAR(80) NULL,
+            `acidente_endereco` VARCHAR(255) NULL,
+            `acidente_tel_fixo` VARCHAR(30) NULL,
+            `acidente_tel_celular` VARCHAR(30) NULL,
+            `restricao_medicamento` VARCHAR(10) NULL DEFAULT '',
+            `restricao_medicamento_qual` VARCHAR(255) NULL,
+            `registrado_por` BIGINT UNSIGNED NULL,
+            `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_data_apresentacao (`data_apresentacao`),
+            INDEX idx_nome_completo (`nome_completo`),
+            INDEX idx_saram (`saram`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $checked = true;
+    } catch (Exception $e) {}
+}
+
+ensureFichasApresentacaoTable($db);
+

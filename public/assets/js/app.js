@@ -2,7 +2,7 @@
 // Lógica de frontend para o Sistema de Controle de Efetivo
 
 document.addEventListener('DOMContentLoaded', () => {
-    const statusSelects = document.querySelectorAll('.status-select');
+    const statusSelects = document.querySelectorAll('.status-select[data-militar-id]');
     const saveCallBtn = document.getElementById('saveCallBtn');
     const dateInput = document.getElementById('dateInput');
     
@@ -46,7 +46,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const presencas = {};
             statusSelects.forEach(select => {
                 const militarId = select.dataset.militarId;
-                presencas[militarId] = select.value;
+                if (militarId) {
+                    presencas[militarId] = select.value;
+                }
             });
 
             // Desabilitar botão para evitar cliques duplicados
@@ -70,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (data.success) {
                     showToast(data.message, 'success');
                 } else {
-                    showToast(data.error || 'Erro desconhecido ao salvar.', 'error');
+                    showToast(data.error || data.message || 'Erro desconhecido ao salvar.', 'error');
                 }
             })
             .catch(err => {
@@ -122,7 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         window.location.reload();
                     }, 1500);
                 } else {
-                    showToast(data.error || 'Erro ao lançar período.', 'error');
+                    showToast(data.error || data.message || 'Erro ao lançar período.', 'error');
                 }
             })
             .catch(err => {

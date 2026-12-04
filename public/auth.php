@@ -8,6 +8,15 @@ function isLoggedIn() {
     return isset($_SESSION['user_id']);
 }
 
+function isAuxiliarSSTI() {
+    $secId = (int)($_SESSION['user_secao_id'] ?? 0);
+    $secNome = $_SESSION['user_secao'] ?? '';
+    $secCode = $_SESSION['user_secao_code'] ?? '';
+    return $secId === 15
+        || stripos($secNome, 'INFORM') !== false
+        || stripos($secCode, 'SSTI') !== false;
+}
+
 function requireLogin() {
     if (!isLoggedIn()) {
         header("Location: login.php");
@@ -15,9 +24,27 @@ function requireLogin() {
     }
 
     if (isset($_SESSION['user_perfil']) && $_SESSION['user_perfil'] === 'auxiliar') {
+        if (isAuxiliarSSTI()) {
+            header("Location: ficha_apresentacao.php");
+            exit;
+        }
         session_unset();
         session_destroy();
         header("Location: login.php?error=" . urlencode("O perfil de Auxiliar não possui acesso ao sistema de Controle de Efetivo."));
+        exit;
+    }
+}
+
+function requireSstiOrAdmin() {
+    if (!isLoggedIn()) {
+        header("Location: login.php");
+        exit;
+    }
+
+    if (isset($_SESSION['user_perfil']) && $_SESSION['user_perfil'] === 'auxiliar' && !isAuxiliarSSTI()) {
+        session_unset();
+        session_destroy();
+        header("Location: login.php?error=" . urlencode("Acesso restrito aos auxiliares da SSTI ou perfil autorizado."));
         exit;
     }
 }
@@ -63,7 +90,8 @@ function getCurrentUser() {
         'nome' => $_SESSION['user_nome'] ?? '',
         'perfil' => $_SESSION['user_perfil'] ?? 'encarregado',
         'secao_id' => $_SESSION['user_secao_id'] ?? null,
-        'secao' => $_SESSION['user_secao'] ?? null
+        'secao' => $_SESSION['user_secao'] ?? null,
+        'secao_code' => $_SESSION['user_secao_code'] ?? null
     ];
 }
 

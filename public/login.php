@@ -20,11 +20,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $sec = getSecaoInfo($db);
             $secTable = $sec['table'];
             $secCol = $sec['name_col'];
+            $codeCol = $sec['code_col'];
             $cleanLogin = str_replace(['.', '-', '/', ' '], '', $loginInput);
 
             $stmt = $db->prepare("
                 SELECT u.*, 
-                       COALESCE(s.`$secCol`, 'Sem Seção') AS secao_nome
+                       COALESCE(s.`$secCol`, 'Sem Seção') AS secao_nome,
+                       COALESCE(s.`$codeCol`, '') AS secao_code
                 FROM users u
                 LEFT JOIN `$secTable` s ON u.section_id = s.id
                 WHERE (
@@ -63,8 +65,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     } catch (Exception $e) {}
                 }
 
-                // O perfil Auxiliar não acessa o serviço
-                if ($perfil === 'auxiliar') {
+                // O perfil Auxiliar só acessa se for da SSTI (Ficha de Apresentação)
+                $isSstiAuxiliar = ($perfil === 'auxiliar') && (
+                    (int)$user['section_id'] === 15
+                    || stripos($user['secao_nome'] ?? '', 'INFORM') !== false
+                    || stripos($user['secao_code'] ?? '', 'SSTI') !== false
+                );
+
+                if ($perfil === 'auxiliar' && !$isSstiAuxiliar) {
                     $nomeMilitar = formatarNomeMilitar($user);
                     $error = "Prezado(a) " . $nomeMilitar . ", o perfil de Auxiliar não possui permissão de acesso ao sistema de Controle de Efetivo. Caso necessite de acesso, favor solicitar à Chefia ou Administração do DTCEA-SJ.";
                 } else {
@@ -75,8 +83,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['user_perfil'] = $perfil;
                     $_SESSION['user_secao_id'] = $user['section_id'];
                     $_SESSION['user_secao'] = $user['secao_nome'];
+                    $_SESSION['user_secao_code'] = $user['secao_code'] ?? '';
 
-                    if ($perfil === 'admin') {
+                    if ($isSstiAuxiliar) {
+                        header("Location: ficha_apresentacao.php");
+                    } elseif ($perfil === 'admin') {
                         header("Location: visaogeral.php");
                     } elseif ($perfil === 'chefia') {
                         header("Location: dashboard.php");

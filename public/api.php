@@ -457,12 +457,17 @@ try {
                 WHERE u.deleted_at IS NULL AND (u.section_id = ? OR s.`$secCol` = ?)
             ");
             $validStmt->execute([$userSecId, $userSecNome]);
-            $allowedIds = $validStmt->fetchAll(PDO::FETCH_COLUMN);
+            $allowedIds = array_map('intval', $validStmt->fetchAll(PDO::FETCH_COLUMN));
 
-            foreach (array_keys($presenceData) as $mId) {
-                if (!in_array((int)$mId, $allowedIds)) {
+            foreach ($presenceData as $mId => $st) {
+                $mIdInt = (int)$mId;
+                if ($mIdInt <= 0) {
+                    continue;
+                }
+                if (!in_array($mIdInt, $allowedIds, true)) {
                     http_response_code(403);
-                    echo json_encode(['success' => false, 'message' => 'Você só possui permissão para lançar chamada para militares de sua própria seção.']);
+                    $msg = 'Você só possui permissão para lançar chamada para militares de sua própria seção.';
+                    echo json_encode(['success' => false, 'message' => $msg, 'error' => $msg]);
                     exit;
                 }
             }
@@ -472,9 +477,10 @@ try {
         $stmt = $db->prepare("REPLACE INTO presencas (militar_id, data, status) VALUES (?, ?, ?)");
         
         foreach ($presenceData as $militarId => $status) {
+            $mIdInt = (int)$militarId;
             $status = sanitize($status);
-            if ($status !== '') {
-                $stmt->execute([(int)$militarId, $date, $status]);
+            if ($mIdInt > 0 && $status !== '') {
+                $stmt->execute([$mIdInt, $date, $status]);
             }
         }
         $db->commit();
