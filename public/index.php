@@ -14,14 +14,14 @@ try {
     $secTable = $sec['table'];
     $secCol = $sec['name_col'];
 
-    // Filtro para incluir apenas pessoal do expediente e excluir seções operacionais / sem seção
+    // Filtro para incluir apenas pessoal do expediente e excluir seções operacionais / comando / sem seção
     $filterExpediente = "
         AND u.escala = 0 
         AND u.section_id IS NOT NULL 
         AND u.section_id > 1
         AND s.id IS NOT NULL
-        AND s.id NOT IN (1, 8, 10, 11)
-        AND TRIM(COALESCE(s.`$secCol`, '')) NOT IN ('Torre de Controle', 'TORRE DE CONTROLE', 'TWR', 'EMS', 'EMS1', 'EMS-1 / CMA-2', 'Sala AIS', 'SALA AIS', 'AIS', 'Sem Seção', '')
+        AND s.id NOT IN (1, 2, 8, 10, 11)
+        AND TRIM(COALESCE(s.`$secCol`, '')) NOT IN ('Comando', 'COMANDO', 'CMD', 'Torre de Controle', 'TORRE DE CONTROLE', 'TWR', 'EMS', 'EMS1', 'EMS-1 / CMA-2', 'Sala AIS', 'SALA AIS', 'AIS', 'Sem Seção', '')
     ";
 
     if ($user['perfil'] === 'encarregado') {
