@@ -64,7 +64,7 @@ $statusList = [
     'FS' => 'Folga Sobreaviso',
     'DP' => 'Dispensa Parcial',
     'INS' => 'Instalação',
-    'TWR' => 'Torre de Controle'
+    'TWR' => 'Escala TWR'
 ];
 
 function sanitize($data) {
