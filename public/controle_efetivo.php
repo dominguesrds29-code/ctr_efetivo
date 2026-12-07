@@ -1,21 +1,19 @@
 <?php
 // controle_efetivo.php
-// Visão consolidada de presença diária no DTCEA-SJ (Acesso exclusivo: Encarregados e Administradores)
+// Painel de Controle do Efetivo — Presença por Seção e Afastamentos do Dia
+// Acesso exclusivo: Encarregados e Administradores
 
 require_once __DIR__ . '/auth.php';
-requireChamada(); // Apenas perfil encarregado e admin podem acessar
+requireChamada(); // Apenas perfil encarregado e admin
 
 $user = getCurrentUser();
 $selectedDate = sanitize($_GET['date'] ?? date('Y-m-d'));
-$selectedSecao = sanitize($_GET['secao'] ?? 'TODAS');
-$selectedFilter = sanitize($_GET['situacao'] ?? 'TODOS');
 
 try {
     $sec = getSecaoInfo($db);
     $secTable = $sec['table'];
     $secCol = $sec['name_col'];
 
-    // Mesmo filtro do expediente usado na chamada diária
     $filterExpediente = "
         AND u.escala = 0 
         AND u.section_id IS NOT NULL 
@@ -25,81 +23,81 @@ try {
         AND TRIM(COALESCE(s.`$secCol`, '')) NOT IN ('Comando', 'COMANDO', 'CMD', 'Torre de Controle', 'TORRE DE CONTROLE', 'TWR', 'EMS', 'EMS1', 'EMS-1 / CMA-2', 'Sala AIS', 'SALA AIS', 'AIS', 'Sem Seção', '')
     ";
 
-    $stmt = $db->prepare("
-        SELECT u.id, u.saram, u.name, u.war_name, u.grade,
-               s.`$secCol` AS secao,
-               p.status
+    // 1. Efetivo Total do Expediente
+    $stmtGeral = $db->query("
+        SELECT COUNT(u.id) AS total 
+        FROM users u 
+        JOIN `$secTable` s ON u.section_id = s.id 
+        WHERE u.deleted_at IS NULL $filterExpediente
+    ");
+    $totalEfetivo = (int)($stmtGeral->fetch()['total'] ?? 0);
+
+    // 2. Indicadores Gerais do Dia
+    $stmtPresenca = $db->prepare("
+        SELECT 
+            SUM(CASE WHEN p.status IN ('P', 'EA', 'HO', 'O') THEN 1 ELSE 0 END) AS presentes,
+            SUM(CASE WHEN p.status IN ('A', 'PA', 'PB') THEN 1 ELSE 0 END) AS ausentes,
+            SUM(CASE WHEN p.status = 'F' THEN 1 ELSE 0 END) AS ferias,
+            SUM(CASE WHEN p.status IN ('DM', 'INS', 'LPM', 'D', 'DP') THEN 1 ELSE 0 END) AS dm,
+            SUM(CASE WHEN p.status IN ('C', 'M', 'SV', 'SSV', 'FS', 'FM', 'FR') THEN 1 ELSE 0 END) AS afastados_outros
+        FROM presencas p
+        JOIN users u ON p.militar_id = u.id
+        JOIN `$secTable` s ON u.section_id = s.id
+        WHERE p.data = ? 
+          AND u.deleted_at IS NULL 
+          $filterExpediente
+    ");
+    $stmtPresenca->execute([$selectedDate]);
+    $stats = $stmtPresenca->fetch();
+
+    $presentes = (int)($stats['presentes'] ?? 0);
+    $ausentes = (int)($stats['ausentes'] ?? 0);
+    $ferias = (int)($stats['ferias'] ?? 0);
+    $dm = (int)($stats['dm'] ?? 0);
+    $feriasDispTotal = $ferias + $dm;
+    $afastadosOutros = (int)($stats['afastados_outros'] ?? 0);
+    $pctPresentes = $totalEfetivo > 0 ? round(($presentes / $totalEfetivo) * 100) : 0;
+
+    // 3. Presença por Seção
+    $stmtSecoes = $db->prepare("
+        SELECT 
+            s.`$secCol` AS secao,
+            COUNT(u.id) AS total_secao,
+            SUM(CASE WHEN p.status IN ('P', 'EA', 'HO', 'O') THEN 1 ELSE 0 END) AS presentes_secao,
+            SUM(CASE WHEN p.status IS NOT NULL AND p.status != '' AND p.status NOT IN ('P', 'EA', 'HO', 'O') THEN 1 ELSE 0 END) AS ausentes_secao
         FROM users u
         JOIN `$secTable` s ON u.section_id = s.id
         LEFT JOIN presencas p ON u.id = p.militar_id AND p.data = ?
-        WHERE u.deleted_at IS NULL
+        WHERE u.deleted_at IS NULL 
           $filterExpediente
-        ORDER BY s.`$secCol` ASC, u.name ASC
+        GROUP BY u.section_id, secao
+        ORDER BY secao ASC
     ");
-    $stmt->execute([$selectedDate]);
-    $militares = $stmt->fetchAll();
+    $stmtSecoes->execute([$selectedDate]);
+    $secoesData = $stmtSecoes->fetchAll();
+
+    // 4. Afastamentos do Dia
+    $stmtAfastados = $db->prepare("
+        SELECT 
+            u.id, u.name, u.war_name, u.grade, u.saram,
+            s.`$secCol` AS secao, 
+            p.status
+        FROM users u
+        JOIN presencas p ON u.id = p.militar_id
+        JOIN `$secTable` s ON u.section_id = s.id
+        WHERE p.data = ? 
+          AND p.status IS NOT NULL
+          AND p.status != ''
+          AND p.status NOT IN ('P', 'EA', 'HO', 'O')
+          AND u.deleted_at IS NULL 
+          $filterExpediente
+        ORDER BY p.status ASC, secao ASC, u.name ASC
+    ");
+    $stmtAfastados->execute([$selectedDate]);
+    $listaAfastados = $stmtAfastados->fetchAll();
+
 } catch (PDOException $e) {
-    die("Erro ao buscar dados do efetivo: " . $e->getMessage());
-}
-
-// Contadores e agrupamento por seção
-$totalEfetivo = count($militares);
-$presentes = 0;
-$ausentes = 0;
-$afastados = 0;
-$semLancamento = 0;
-
-$secoesDisponiveis = [];
-$secoes = [];
-
-foreach ($militares as $m) {
-    $secNome = $m['secao'] ?: 'Sem Seção';
-    $secoesDisponiveis[$secNome] = true;
-
-    $st = $m['status'] ?? '';
-    $categoria = 'pendente';
-    if (in_array($st, ['P', 'EA', 'HO', 'O'], true)) {
-        $presentes++;
-        $categoria = 'presente';
-    } elseif (in_array($st, ['A', 'PA', 'PB'], true)) {
-        $ausentes++;
-        $categoria = 'ausente';
-    } elseif ($st !== '') {
-        $afastados++;
-        $categoria = 'afastado';
-    } else {
-        $semLancamento++;
-    }
-
-    if ($selectedSecao !== 'TODAS' && $secNome !== $selectedSecao) {
-        continue;
-    }
-    if ($selectedFilter === 'PRESENTES' && $categoria !== 'presente') {
-        continue;
-    }
-    if ($selectedFilter === 'AUSENTES_AFASTADOS' && !in_array($categoria, ['ausente', 'afastado'], true)) {
-        continue;
-    }
-    if ($selectedFilter === 'PENDENTES' && $categoria !== 'pendente') {
-        continue;
-    }
-
-    $m['_categoria'] = $categoria;
-    $secoes[$secNome][] = $m;
-}
-
-$secoesDisponiveis = array_keys($secoesDisponiveis);
-sort($secoesDisponiveis);
-
-function badgeClassParaStatus($status) {
-    $val = strtolower((string)$status);
-    if (in_array($val, ['p', 'ea', 'ho', 'o'], true)) return 'p';
-    if (in_array($val, ['a', 'pa', 'pb'], true)) return 'a';
-    if ($val === 'f') return 'f';
-    if (in_array($val, ['dm', 'ins', 'lpm', 'd', 'dp'], true)) return 'dm';
-    if (in_array($val, ['sv', 'ssv', 'fs'], true)) return 'sv';
-    if (in_array($val, ['c', 'm'], true)) return 'c';
-    return '';
+    die("Erro ao carregar Controle do Efetivo: " . $e->getMessage());
 }
 ?>
 <!DOCTYPE html>
@@ -115,83 +113,253 @@ function badgeClassParaStatus($status) {
     <title>Controle do Efetivo - DTCEA-SJ</title>
     <link rel="stylesheet" href="assets/css/style.css">
     <style>
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        .ce-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
             gap: 16px;
-            margin-bottom: 24px;
+            margin-bottom: 20px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--border);
         }
-        .stat-card {
-            background: #fff;
+        .ce-title-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .ce-title-row h2 {
+            font-size: 1.45rem;
+            color: var(--primary-dark);
+            font-weight: 700;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .ce-badge-live {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #E6FFFA;
+            color: #276749;
+            border: 1px solid #9AE6B4;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .ce-badge-live .dot {
+            width: 8px;
+            height: 8px;
+            background: #38A169;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .ce-subtitle {
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            margin-top: 4px;
+        }
+
+        .ce-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+        @media (max-width: 960px) {
+            .ce-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 540px) {
+            .ce-kpi-grid { grid-template-columns: 1fr; }
+        }
+        .ce-kpi-card {
+            background: #FFFFFF;
             border: 1px solid var(--border);
             border-radius: 12px;
             padding: 18px 20px;
             box-shadow: var(--shadow);
-            border-left: 5px solid var(--primary);
         }
-        .stat-card.presentes { border-left-color: #38A169; }
-        .stat-card.ausentes { border-left-color: #E53E3E; }
-        .stat-card.afastados { border-left-color: #DD6B20; }
-        .stat-card.pendentes { border-left-color: #718096; }
-        .stat-label {
-            font-size: 0.82rem;
-            color: var(--text-muted);
+        .ce-kpi-card.green { background: #F0FFF4; border-color: #C6F6D5; }
+        .ce-kpi-card.amber { background: #FFFFF0; border-color: #FEFCBF; }
+        .ce-kpi-card.blue  { background: #EBF8FF; border-color: #BEE3F8; }
+
+        .ce-kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.9rem;
             font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
+            color: #4A5568;
+            margin-bottom: 8px;
         }
-        .stat-value {
-            font-size: 1.9rem;
+        .ce-kpi-card.green .ce-kpi-top { color: #276749; }
+        .ce-kpi-card.amber .ce-kpi-top { color: #975A16; }
+        .ce-kpi-card.blue  .ce-kpi-top { color: #2B6CB0; }
+
+        .ce-kpi-num {
+            font-size: 2rem;
             font-weight: 700;
-            color: var(--primary-dark);
-            margin-top: 4px;
+            line-height: 1.1;
+            color: #1A202C;
+            margin-bottom: 6px;
         }
-        .filter-bar {
-            background: #fff;
+        .ce-kpi-card.green .ce-kpi-num { color: #22543D; }
+        .ce-kpi-card.amber .ce-kpi-num { color: #975A16; }
+        .ce-kpi-card.blue  .ce-kpi-num { color: #2C5282; }
+
+        .ce-kpi-sub {
+            font-size: 0.8rem;
+            color: #718096;
+        }
+        .ce-kpi-card.green .ce-kpi-sub { color: #2F855A; }
+        .ce-kpi-card.amber .ce-kpi-sub { color: #B7791F; }
+        .ce-kpi-card.blue  .ce-kpi-sub { color: #3182CE; }
+
+        .ce-main-grid {
+            display: grid;
+            grid-template-columns: 1.45fr 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+        @media (max-width: 960px) {
+            .ce-main-grid { grid-template-columns: 1fr; }
+        }
+        .ce-panel {
+            background: #FFFFFF;
             border: 1px solid var(--border);
             border-radius: 12px;
-            padding: 16px 20px;
-            margin-bottom: 24px;
             box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+        .ce-panel-head {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
             display: flex;
-            flex-wrap: wrap;
-            gap: 14px;
-            align-items: flex-end;
+            align-items: center;
+            justify-content: space-between;
+            background: #F8FAFC;
         }
-        .filter-group {
+        .ce-panel-title {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--primary-dark);
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
             display: flex;
-            flex-direction: column;
-            gap: 5px;
-            min-width: 180px;
-            flex: 1;
+            align-items: center;
+            gap: 8px;
         }
-        .filter-group label {
-            font-size: 0.82rem;
-            font-weight: 600;
-            color: var(--primary);
-        }
-        .filter-group select,
-        .filter-group input {
-            padding: 9px 12px;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            font-family: inherit;
-            font-size: 0.92rem;
-        }
-        .status-pill {
-            display: inline-block;
-            padding: 5px 12px;
-            border-radius: 20px;
-            font-size: 0.82rem;
+        .ce-pill-count {
+            background: #EDF2F7;
+            color: #4A5568;
+            border: 1px solid #CBD5E0;
+            border-radius: 999px;
+            padding: 2px 10px;
+            font-size: 0.78rem;
             font-weight: 700;
         }
-        .status-pill.p { background: #C6F6D5; color: #22543D; }
-        .status-pill.a { background: #FED7D7; color: #822727; }
-        .status-pill.f { background: #BEE3F8; color: #2A4365; }
-        .status-pill.dm { background: #FEEBC8; color: #7B341E; }
-        .status-pill.sv { background: #E9D8FD; color: #44337A; }
-        .status-pill.c { background: #B2F5EA; color: #234E52; }
-        .status-pill.empty { background: #EDF2F7; color: #4A5568; font-weight: 600; }
+        .ce-pill-count.red {
+            background: #FFF5F5;
+            color: #C53030;
+            border-color: #FEB2B2;
+        }
+        table.ce-sec-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        table.ce-sec-table th {
+            text-align: left;
+            padding: 11px 16px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #718096;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border);
+            background: #FFFFFF;
+        }
+        table.ce-sec-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #EDF2F7;
+            color: #2D3748;
+        }
+        table.ce-sec-table tr:last-child td {
+            border-bottom: none;
+        }
+        .num-center { text-align: center !important; font-weight: 600; }
+        .num-green { color: #2F855A; font-weight: 700; }
+        .num-red { color: #C53030; font-weight: 700; }
+
+        .disp-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        .disp-pct {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #C53030;
+            min-width: 34px;
+            text-align: right;
+        }
+        .disp-pct.ok { color: #2F855A; }
+        .disp-pct.mid { color: #DD6B20; }
+        .disp-bar {
+            width: 72px;
+            height: 8px;
+            background: #EDF2F7;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .disp-bar-fill {
+            height: 100%;
+            background: #38A169;
+            border-radius: 999px;
+        }
+
+        .ce-empty-state {
+            padding: 56px 24px;
+            text-align: center;
+            color: var(--text-muted);
+        }
+        .ce-empty-state h4 {
+            color: #2D3748;
+            font-size: 1rem;
+            margin: 12px 0 4px;
+        }
+        .ce-empty-state p {
+            font-size: 0.86rem;
+        }
+        .afastado-list {
+            max-height: 460px;
+            overflow-y: auto;
+        }
+        .afastado-item {
+            padding: 12px 18px;
+            border-bottom: 1px solid #EDF2F7;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .afastado-item:last-child { border-bottom: none; }
+        .afastado-name { font-weight: 700; color: var(--primary-dark); font-size: 0.9rem; }
+        .afastado-sec { font-size: 0.78rem; color: var(--text-muted); }
+        .afastado-badge {
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            background: #FEEBC8;
+            color: #7B341E;
+            white-space: nowrap;
+        }
+        .afastado-badge.aus { background: #FED7D7; color: #822727; }
+        .afastado-badge.fer { background: #BEE3F8; color: #2A4365; }
     </style>
 </head>
 <body>
@@ -251,125 +419,148 @@ function badgeClassParaStatus($status) {
     </header>
 
     <div class="container">
-        <div class="page-header">
-            <div class="page-title">
-                <h2>Controle do Efetivo — DTCEA-SJ</h2>
-                <p>Visualização consolidada de presença de todo o efetivo do expediente por seção (somente leitura).</p>
-            </div>
-        </div>
-
-        <div class="stats-grid">
-            <div class="stat-card">
-                <div class="stat-label">Efetivo Expediente</div>
-                <div class="stat-value"><?= $totalEfetivo ?></div>
-            </div>
-            <div class="stat-card presentes">
-                <div class="stat-label">Presentes (P/EA/HO/O)</div>
-                <div class="stat-value" style="color: #2F855A;"><?= $presentes ?></div>
-            </div>
-            <div class="stat-card afastados">
-                <div class="stat-label">Férias / Dispensas / Outros</div>
-                <div class="stat-value" style="color: #C05621;"><?= $afastados ?></div>
-            </div>
-            <div class="stat-card ausentes">
-                <div class="stat-label">Ausentes (A/PA/PB)</div>
-                <div class="stat-value" style="color: #C53030;"><?= $ausentes ?></div>
-            </div>
-            <div class="stat-card pendentes">
-                <div class="stat-label">Sem Lançamento</div>
-                <div class="stat-value" style="color: #4A5568;"><?= $semLancamento ?></div>
-            </div>
-        </div>
-
-        <form method="GET" action="controle_efetivo.php" class="filter-bar">
-            <div class="filter-group">
-                <label for="date">Data</label>
-                <input type="date" id="date" name="date" value="<?= $selectedDate ?>" onchange="this.form.submit()">
-            </div>
-            <div class="filter-group">
-                <label for="secao">Seção</label>
-                <select id="secao" name="secao" onchange="this.form.submit()">
-                    <option value="TODAS" <?= $selectedSecao === 'TODAS' ? 'selected' : '' ?>>Todas as Seções</option>
-                    <?php foreach ($secoesDisponiveis as $secNome): ?>
-                        <option value="<?= sanitize($secNome) ?>" <?= $selectedSecao === $secNome ? 'selected' : '' ?>><?= sanitize($secNome) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="filter-group">
-                <label for="situacao">Situação</label>
-                <select id="situacao" name="situacao" onchange="this.form.submit()">
-                    <option value="TODOS" <?= $selectedFilter === 'TODOS' ? 'selected' : '' ?>>Todos os Militares</option>
-                    <option value="PRESENTES" <?= $selectedFilter === 'PRESENTES' ? 'selected' : '' ?>>Somente Presentes</option>
-                    <option value="AUSENTES_AFASTADOS" <?= $selectedFilter === 'AUSENTES_AFASTADOS' ? 'selected' : '' ?>>Ausentes / Afastados</option>
-                    <option value="PENDENTES" <?= $selectedFilter === 'PENDENTES' ? 'selected' : '' ?>>Sem Lançamento</option>
-                </select>
-            </div>
-            <div class="filter-group">
-                <label for="buscaNome">Buscar Militar</label>
-                <input type="text" id="buscaNome" placeholder="Nome ou SARAM..." oninput="filtrarMilitaresLocal()">
-            </div>
-        </form>
-
-        <?php if (empty($secoes)): ?>
-            <div class="section-card" style="padding: 32px; text-align: center; color: var(--text-muted);">
-                Nenhum militar encontrado para os filtros selecionados em <?= date('d/m/Y', strtotime($selectedDate)) ?>.
-            </div>
-        <?php else: ?>
-            <?php foreach ($secoes as $secNome => $membros): ?>
-                <div class="section-card secao-bloco">
-                    <div class="section-title">
-                        <span>Seção: <?= sanitize($secNome) ?></span>
-                        <span class="section-badge"><?= count($membros) ?> Militares</span>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="efetivo-table">
-                            <thead>
-                                <tr>
-                                    <th style="width: 70px;">Nº</th>
-                                    <th>Posto / Graduação / Nome</th>
-                                    <th style="width: 260px;">Situação em <?= date('d/m/Y', strtotime($selectedDate)) ?></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($membros as $idx => $m):
-                                    $st = $m['status'] ?? '';
-                                    $cls = badgeClassParaStatus($st);
-                                    $desc = $st !== '' ? ($st . ' - ' . ($statusList[$st] ?? $st)) : 'Sem lançamento';
-                                ?>
-                                    <tr class="militar-row">
-                                        <td><?= $idx + 1 ?></td>
-                                        <td>
-                                            <strong><?= formatarNomeMilitar($m) ?></strong>
-                                            <?php if (!empty($m['name']) && $m['name'] !== formatarNomeMilitar($m)): ?>
-                                                <small style="color: var(--text-muted); display: block; font-size: 0.78rem;"><?= sanitize($m['name']) ?></small>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td>
-                                            <span class="status-pill <?= $cls ?: 'empty' ?>"><?= sanitize($desc) ?></span>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
+        <!-- Cabeçalho -->
+        <div class="ce-header">
+            <div>
+                <div class="ce-title-row">
+                    <h2>
+                        <svg width="24" height="24" fill="none" stroke="var(--primary)" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"></path></svg>
+                        Controle do Efetivo
+                    </h2>
+                    <span class="ce-badge-live"><span class="dot"></span> Conectado ao CTR</span>
                 </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
-    </div>
+                <div class="ce-subtitle">Lotação Geral do Expediente &bull; Atualizado às <?= date('H:i:s') ?></div>
+            </div>
+            <form action="controle_efetivo.php" method="GET" class="date-selector">
+                <label for="dateInput">Data:</label>
+                <input type="date" name="date" id="dateInput" class="date-input" value="<?= $selectedDate ?>" onchange="this.form.submit()">
+            </form>
+        </div>
 
-    <script>
-        function filtrarMilitaresLocal() {
-            const termo = document.getElementById('buscaNome').value.toUpperCase().trim();
-            document.querySelectorAll('.secao-bloco').forEach(bloco => {
-                let visiveis = 0;
-                bloco.querySelectorAll('.militar-row').forEach(row => {
-                    const match = row.innerText.toUpperCase().includes(termo);
-                    row.style.display = match ? '' : 'none';
-                    if (match) visiveis++;
-                });
-                bloco.style.display = visiveis > 0 ? '' : 'none';
-            });
-        }
-    </script>
+        <!-- 4 Cards KPI -->
+        <div class="ce-kpi-grid">
+            <div class="ce-kpi-card">
+                <div class="ce-kpi-top">
+                    <span>Efetivo Total</span>
+                    <svg width="18" height="18" fill="none" stroke="#718096" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                </div>
+                <div class="ce-kpi-num"><?= $totalEfetivo ?></div>
+                <div class="ce-kpi-sub">Lotação do expediente</div>
+            </div>
+
+            <div class="ce-kpi-card green">
+                <div class="ce-kpi-top">
+                    <span>Presentes</span>
+                    <span style="width:10px; height:10px; border-radius:50%; background:#38A169; display:inline-block;"></span>
+                </div>
+                <div class="ce-kpi-num"><?= $presentes ?></div>
+                <div class="ce-kpi-sub"><?= $pctPresentes ?>% do efetivo em serviço</div>
+            </div>
+
+            <div class="ce-kpi-card amber">
+                <div class="ce-kpi-top">
+                    <span>Férias / Disp.</span>
+                    <svg width="18" height="18" fill="none" stroke="#D69E2E" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                </div>
+                <div class="ce-kpi-num"><?= $feriasDispTotal ?></div>
+                <div class="ce-kpi-sub"><?= $ferias ?> Férias &bull; <?= $dm ?> Disp. Méd.</div>
+            </div>
+
+            <div class="ce-kpi-card blue">
+                <div class="ce-kpi-top">
+                    <span>Afastados / Missão</span>
+                    <svg width="18" height="18" fill="none" stroke="#3182CE" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                </div>
+                <div class="ce-kpi-num"><?= $afastadosOutros + $ausentes ?></div>
+                <div class="ce-kpi-sub"><?= $afastadosOutros ?> em missão/curso/outros</div>
+            </div>
+        </div>
+
+        <!-- Grade Principal: Presença por Seção + Afastamentos do Dia -->
+        <div class="ce-main-grid">
+            <!-- Tabela Presença por Seção -->
+            <div class="ce-panel">
+                <div class="ce-panel-head">
+                    <div class="ce-panel-title">
+                        <svg width="18" height="18" fill="none" stroke="var(--primary)" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+                        PRESENÇA POR SEÇÃO
+                    </div>
+                    <span class="ce-pill-count"><?= count($secoesData) ?> Seções</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="ce-sec-table">
+                        <thead>
+                            <tr>
+                                <th>Seção</th>
+                                <th class="num-center">Tot</th>
+                                <th class="num-center" style="color:#2F855A;">Pres</th>
+                                <th class="num-center" style="color:#C53030;">Aus</th>
+                                <th style="text-align:right;">Disp. (%)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($secoesData as $s):
+                                $tot = (int)$s['total_secao'];
+                                $pres = (int)$s['presentes_secao'];
+                                $aus = (int)$s['ausentes_secao'];
+                                $disp = $tot > 0 ? round(($pres / $tot) * 100) : 0;
+                                $dispCls = $disp >= 80 ? 'ok' : ($disp >= 50 ? 'mid' : '');
+                            ?>
+                                <tr>
+                                    <td><strong><?= sanitize($s['secao']) ?></strong></td>
+                                    <td class="num-center"><?= $tot ?></td>
+                                    <td class="num-center num-green"><?= $pres ?></td>
+                                    <td class="num-center num-red"><?= $aus ?></td>
+                                    <td>
+                                        <div class="disp-wrap">
+                                            <span class="disp-pct <?= $dispCls ?>"><?= $disp ?>%</span>
+                                            <div class="disp-bar">
+                                                <div class="disp-bar-fill" style="width: <?= $disp ?>%;"></div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Painel Afastamentos do Dia -->
+            <div class="ce-panel">
+                <div class="ce-panel-head">
+                    <div class="ce-panel-title">
+                        <svg width="18" height="18" fill="none" stroke="#C53030" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        AFASTAMENTOS DO DIA
+                    </div>
+                    <span class="ce-pill-count red"><?= count($listaAfastados) ?></span>
+                </div>
+
+                <?php if (empty($listaAfastados)): ?>
+                    <div class="ce-empty-state">
+                        <svg width="42" height="42" fill="none" stroke="#38A169" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        <h4>Todos em Pronto Emprego</h4>
+                        <p>Nenhum afastamento lançado <?= $selectedDate === date('Y-m-d') ? 'hoje' : 'em ' . date('d/m/Y', strtotime($selectedDate)) ?>.</p>
+                    </div>
+                <?php else: ?>
+                    <div class="afastado-list">
+                        <?php foreach ($listaAfastados as $af):
+                            $st = $af['status'];
+                            $desc = $statusList[$st] ?? $st;
+                            $bCls = in_array($st, ['A', 'PA', 'PB'], true) ? 'aus' : ($st === 'F' ? 'fer' : '');
+                        ?>
+                            <div class="afastado-item">
+                                <div>
+                                    <div class="afastado-name"><?= formatarNomeMilitar($af) ?></div>
+                                    <div class="afastado-sec"><?= sanitize($af['secao']) ?></div>
+                                </div>
+                                <span class="afastado-badge <?= $bCls ?>"><?= sanitize($st . ' - ' . $desc) ?></span>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
