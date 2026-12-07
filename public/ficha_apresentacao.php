@@ -346,8 +346,8 @@ function fval($arr, $key, $default = '') {
             transition: opacity 0.2s;
         }
         .btn-sm:hover { opacity: 0.9; }
-        .btn-pdf { background: #C53030; color: #fff; }
-        .btn-edit { background: #2B6CB0; color: #fff; }
+        .btn-pdf { background: var(--primary); color: #fff; }
+        .btn-edit { background: #EDF2F7; color: var(--primary-dark); border: 1px solid #CBD5E1; }
         .btn-del { background: #EDF2F7; color: #C53030; border: 1px solid #FED7D7; }
         .btn-secondary-solid { background: var(--primary); color: #fff; padding: 9px 16px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
         .table-wrap { overflow-x: auto; }
