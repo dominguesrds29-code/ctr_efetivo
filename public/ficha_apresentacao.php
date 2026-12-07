@@ -25,21 +25,11 @@ function parseNullableDate($val) {
     return null;
 }
 
-// Processar ações POST (salvar, atualizar, excluir)
+// Processar ações POST (salvar, atualizar)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? 'save';
 
-    if ($action === 'delete' && isset($_POST['id'])) {
-        $delId = (int)$_POST['id'];
-        try {
-            $stmt = $db->prepare("DELETE FROM fichas_apresentacao WHERE id = ?");
-            $stmt->execute([$delId]);
-            header("Location: ficha_apresentacao.php?msg=deleted");
-            exit;
-        } catch (PDOException $e) {
-            $errorMsg = "Erro ao excluir ficha: " . $e->getMessage();
-        }
-    } elseif ($action === 'save' || $action === 'update') {
+    if ($action === 'save' || $action === 'update') {
         $postId = (int)($_POST['id'] ?? 0);
         $returnMode = $_POST['return_mode'] ?? 'panel';
 
@@ -995,11 +985,6 @@ function fval($arr, $key, $default = '') {
                                         <a href="ficha_apresentacao.php?mode=edit&id=<?= (int)$item['id'] ?>" class="btn-sm btn-edit">
                                             ✏️ Editar
                                         </a>
-                                        <form method="POST" action="ficha_apresentacao.php" style="display:inline;" onsubmit="return confirm('Confirma a exclusão desta ficha de apresentação?');">
-                                            <input type="hidden" name="action" value="delete">
-                                            <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                                            <button type="submit" class="btn-sm btn-del">🗑️</button>
-                                        </form>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
