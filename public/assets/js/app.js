@@ -21,8 +21,8 @@ document.addEventListener('DOMContentLoaded', () => {
             select.classList.add('f'); // Férias
         } else if (['dm', 'ins', 'lpm'].includes(val)) {
             select.classList.add('dm'); // Dispensas/Instalação
-        } else if (['sv', 'ssv', 'fs'].includes(val)) {
-            select.classList.add('sv'); // Serviços/Folgas
+        } else if (['sv', 'ssv', 'fs', 'twr'].includes(val)) {
+            select.classList.add('sv'); // Serviços/Folgas/TWR
         } else if (['c', 'm'].includes(val)) {
             select.classList.add('c'); // Cursos/Missões
         }

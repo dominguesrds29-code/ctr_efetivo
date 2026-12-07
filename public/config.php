@@ -63,7 +63,8 @@ $statusList = [
     'FM' => 'Formatura',
     'FS' => 'Folga Sobreaviso',
     'DP' => 'Dispensa Parcial',
-    'INS' => 'Instalação'
+    'INS' => 'Instalação',
+    'TWR' => 'Torre de Controle'
 ];
 
 function sanitize($data) {
