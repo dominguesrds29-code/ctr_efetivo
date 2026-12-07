@@ -542,14 +542,17 @@ body {
 }
 
 .legend-color {
-    width: 20px;
-    height: 20px;
+    min-width: 22px;
+    width: auto;
+    height: 22px;
+    padding: 0 6px;
     border-radius: 4px;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    font-size: 0.65rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.2px;
     color: white;
     background-color: var(--primary-light); /* Fallback default */
 }
@@ -558,7 +561,7 @@ body {
 .legend-color.a, .legend-color.pa, .legend-color.pb { background-color: var(--danger); }
 .legend-color.f { background-color: var(--info); }
 .legend-color.dm, .legend-color.ins, .legend-color.lpm, .legend-color.dp { background-color: var(--warning); }
-.legend-color.sv, .legend-color.ssv, .legend-color.fs { background-color: #805AD5; }
+.legend-color.sv, .legend-color.ssv, .legend-color.fs, .legend-color.twr { background-color: #805AD5; }
 .legend-color.c, .legend-color.m { background-color: #319795; }
 .legend-color.d { background-color: #718096; }
 
