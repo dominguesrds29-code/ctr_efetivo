@@ -593,11 +593,8 @@ function fval($arr, $key, $default = '') {
                 Seus dados foram salvos com sucesso. Por favor, informe à <strong>Secretaria</strong> para impressão ou emissão do PDF.
             </p>
             <div class="kiosk-success-actions">
-                <a href="ficha_apresentacao_pdf.php?id=<?= (int)$fichaSaved['id'] ?>&print=1" target="_blank" class="btn-sm btn-secondary-solid" style="padding:12px 22px; font-size:1rem;">
-                    🖨️ Imprimir Ficha
-                </a>
                 <a href="ficha_apresentacao_pdf.php?id=<?= (int)$fichaSaved['id'] ?>" target="_blank" class="btn-sm btn-pdf" style="padding:12px 22px; font-size:1rem;">
-                    📄 Gerar PDF da Ficha
+                    🖨️ Imprimir / Gerar PDF
                 </a>
                 <a href="ficha_apresentacao.php?mode=kiosk" class="btn-gold">
                     + Preencher Outra Ficha
@@ -976,11 +973,8 @@ function fval($arr, $key, $default = '') {
                                         <?= $item['created_at'] ? date('d/m/Y H:i', strtotime($item['created_at'])) : '-' ?>
                                     </td>
                                     <td style="text-align:right; white-space:nowrap;">
-                                        <a href="ficha_apresentacao_pdf.php?id=<?= (int)$item['id'] ?>&print=1" target="_blank" class="btn-sm btn-secondary-solid" style="padding:7px 12px; font-size:0.84rem;">
-                                            🖨️ Imprimir
-                                        </a>
                                         <a href="ficha_apresentacao_pdf.php?id=<?= (int)$item['id'] ?>" target="_blank" class="btn-sm btn-pdf">
-                                            📄 Gerar PDF
+                                            🖨️ Imprimir / Gerar PDF
                                         </a>
                                         <a href="ficha_apresentacao.php?mode=edit&id=<?= (int)$item['id'] ?>" class="btn-sm btn-edit">
                                             ✏️ Editar
