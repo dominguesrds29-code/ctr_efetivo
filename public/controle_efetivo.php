@@ -110,7 +110,7 @@ try {
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="DTCEA-SJ" />
     <link rel="manifest" href="site.webmanifest" />
-    <title>Controle do Efetivo - DTCEA-SJ</title>
+    <title>Prontidão do Efetivo - DTCEA-SJ</title>
     <link rel="stylesheet" href="assets/css/style.css">
     <style>
         .ce-header {
@@ -384,7 +384,7 @@ try {
             </a>
             <a href="controle_efetivo.php" class="nav-link active">
                 <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-                Controle do Efetivo
+                Prontidão do Efetivo
             </a>
             <?php if ($user['perfil'] === 'admin'): ?>
                 <a href="dashboard.php" class="nav-link">
@@ -425,7 +425,7 @@ try {
                 <div class="ce-title-row">
                     <h2>
                         <svg width="24" height="24" fill="none" stroke="var(--primary)" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"></path></svg>
-                        Controle do Efetivo
+                        Prontidão do Efetivo
                     </h2>
                     <span class="ce-badge-live"><span class="dot"></span> Conectado ao CTR</span>
                 </div>
