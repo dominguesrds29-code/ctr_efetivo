@@ -266,14 +266,14 @@ $nomeAssinatura = trim(($ficha['posto_grad'] ? $ficha['posto_grad'] . ' ' : '') 
         .signature-date {
             text-align: right;
             font-size: 9pt;
-            margin-bottom: 24px;
+            margin-bottom: 48px;
         }
         .signature-area {
             display: flex;
             justify-content: center;
         }
         .signature-line-box {
-            width: 360px;
+            width: 390px;
             text-align: center;
         }
         .signature-line {
