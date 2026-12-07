@@ -170,6 +170,7 @@ function ensureFichasApresentacaoTable($db) {
     try {
         $db->exec("CREATE TABLE IF NOT EXISTS `fichas_apresentacao` (
             `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            `user_id` BIGINT UNSIGNED NULL,
             `data_apresentacao` DATE NOT NULL,
             `nome_completo` VARCHAR(255) NOT NULL,
             `nome_guerra` VARCHAR(100) NULL,
@@ -212,13 +213,186 @@ function ensureFichasApresentacaoTable($db) {
             `registrado_por` BIGINT UNSIGNED NULL,
             `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
             `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_user_id (`user_id`),
             INDEX idx_data_apresentacao (`data_apresentacao`),
             INDEX idx_nome_completo (`nome_completo`),
             INDEX idx_saram (`saram`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        $colCheck = $db->query("SHOW COLUMNS FROM `fichas_apresentacao` LIKE 'user_id'")->fetch();
+        if (!$colCheck) {
+            $db->exec("ALTER TABLE `fichas_apresentacao` ADD COLUMN `user_id` BIGINT UNSIGNED NULL AFTER `id`, ADD INDEX `idx_user_id` (`user_id`)");
+        }
         $checked = true;
     } catch (Exception $e) {}
 }
 
 ensureFichasApresentacaoTable($db);
+
+function syncMilitaresComFichas($db) {
+    try {
+        // 1. Vincular fichas existentes sem user_id a usuários correspondentes (SARAM ou Nome)
+        $db->exec("
+            UPDATE fichas_apresentacao f
+            JOIN users u ON (
+                (TRIM(COALESCE(f.saram, '')) != '' AND REPLACE(REPLACE(REPLACE(f.saram, '.', ''), '-', ''), ' ', '') = REPLACE(REPLACE(REPLACE(u.saram, '.', ''), '-', ''), ' ', ''))
+                OR (TRIM(COALESCE(f.nome_completo, '')) != '' AND UPPER(TRIM(f.nome_completo)) = UPPER(TRIM(u.name)))
+            )
+            SET f.user_id = u.id
+            WHERE f.user_id IS NULL AND u.deleted_at IS NULL
+        ");
+
+        // 2. Criar ficha de apresentação pré-preenchida para todo militar ativo que ainda não possui ficha
+        $db->exec("
+            INSERT INTO fichas_apresentacao (
+                user_id, data_apresentacao, nome_completo, nome_guerra, posto_grad, especialidade,
+                identidade, cpf, emails, saram, data_nascimento, data_praca, ult_promocao
+            )
+            SELECT
+                u.id,
+                COALESCE(u.apresentacao_dtcea, DATE(u.created_at), CURDATE()),
+                UPPER(TRIM(u.name)),
+                UPPER(TRIM(COALESCE(u.war_name, ''))),
+                UPPER(TRIM(COALESCE(u.grade, ''))),
+                UPPER(TRIM(COALESCE(u.specialty, ''))),
+                COALESCE(u.identidade, ''),
+                COALESCE(u.cpf, ''),
+                COALESCE(u.email, ''),
+                COALESCE(u.saram, ''),
+                u.birth_date,
+                u.praca,
+                u.ult_promocao
+            FROM users u
+            LEFT JOIN fichas_apresentacao f ON f.user_id = u.id
+            WHERE u.deleted_at IS NULL
+              AND TRIM(COALESCE(u.name, '')) != ''
+              AND f.id IS NULL
+        ");
+    } catch (Exception $e) {}
+}
+
+function upsertMilitarFromFicha($db, array $data, int $existingUserId = 0): ?int {
+    $nome = mb_strtoupper(trim((string)($data['nome_completo'] ?? '')), 'UTF-8');
+    if ($nome === '') return null;
+
+    $saram = trim((string)($data['saram'] ?? ''));
+    $cpf = trim((string)($data['cpf'] ?? ''));
+    $cleanSaram = preg_replace('/[\.\-\s\/]/', '', $saram);
+    $cleanCpf = preg_replace('/[\.\-\s\/]/', '', $cpf);
+
+    // Extrair primeiro e-mail válido da string de e-mails
+    $email = '';
+    $rawEmails = preg_split('/[\s,;\/]+/', trim((string)($data['emails'] ?? '')));
+    foreach ($rawEmails as $candidate) {
+        if ($candidate !== '' && filter_var($candidate, FILTER_VALIDATE_EMAIL)) {
+            $email = strtolower($candidate);
+            break;
+        }
+    }
+    if ($email === '') {
+        $base = $cleanSaram !== '' ? $cleanSaram : ($cleanCpf !== '' ? $cleanCpf : 'mil_' . time());
+        $email = $base . '@fab.mil.br';
+    }
+
+    $foundId = 0;
+    if ($existingUserId > 0) {
+        $st = $db->prepare("SELECT id FROM users WHERE id = ? LIMIT 1");
+        $st->execute([$existingUserId]);
+        $foundId = (int)$st->fetchColumn();
+    }
+
+    if ($foundId === 0) {
+        $st = $db->prepare("
+            SELECT id FROM users
+            WHERE (? != '' AND REPLACE(REPLACE(REPLACE(saram, '.', ''), '-', ''), ' ', '') = ?)
+               OR (? != '' AND REPLACE(REPLACE(REPLACE(cpf, '.', ''), '-', ''), ' ', '') = ?)
+               OR UPPER(TRIM(name)) = ?
+               OR email = ?
+            LIMIT 1
+        ");
+        $st->execute([$cleanSaram, $cleanSaram, $cleanCpf, $cleanCpf, $nome, $email]);
+        $foundId = (int)$st->fetchColumn();
+    }
+
+    $warName = mb_strtoupper(trim((string)($data['nome_guerra'] ?? '')), 'UTF-8');
+    $grade = mb_strtoupper(trim((string)($data['posto_grad'] ?? '')), 'UTF-8');
+    $specialty = mb_strtoupper(trim((string)($data['especialidade'] ?? '')), 'UTF-8');
+    $identidade = trim((string)($data['identidade'] ?? ''));
+    $birthDate = $data['data_nascimento'] ?? null;
+    $praca = $data['data_praca'] ?? null;
+    $ultPromocao = $data['ult_promocao'] ?? null;
+    $apresentacao = $data['data_apresentacao'] ?? date('Y-m-d');
+
+    if ($foundId > 0) {
+        $upd = $db->prepare("
+            UPDATE users SET
+                saram = CASE WHEN ? != '' THEN ? ELSE saram END,
+                name = ?,
+                war_name = CASE WHEN ? != '' THEN ? ELSE war_name END,
+                grade = CASE WHEN ? != '' THEN ? ELSE grade END,
+                specialty = CASE WHEN ? != '' THEN ? ELSE specialty END,
+                identidade = CASE WHEN ? != '' THEN ? ELSE identidade END,
+                cpf = CASE WHEN ? != '' THEN ? ELSE cpf END,
+                birth_date = COALESCE(?, birth_date),
+                praca = COALESCE(?, praca),
+                ult_promocao = COALESCE(?, ult_promocao),
+                apresentacao_dtcea = COALESCE(?, apresentacao_dtcea),
+                deleted_at = NULL,
+                updated_at = NOW()
+            WHERE id = ?
+        ");
+        $upd->execute([
+            $saram, $saram,
+            $nome,
+            $warName, $warName,
+            $grade, $grade,
+            $specialty, $specialty,
+            $identidade, $identidade,
+            $cpf, $cpf,
+            $birthDate,
+            $praca,
+            $ultPromocao,
+            $apresentacao,
+            $foundId
+        ]);
+        return $foundId;
+    }
+
+    // Garantir e-mail único antes de inserir novo militar no efetivo
+    $baseEmail = $email;
+    $suffix = 1;
+    while (true) {
+        $chk = $db->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+        $chk->execute([$email]);
+        if (!$chk->fetch()) break;
+        $parts = explode('@', $baseEmail, 2);
+        $email = $parts[0] . '_' . $suffix . '@' . ($parts[1] ?? 'fab.mil.br');
+        $suffix++;
+    }
+
+    $hash = password_hash('123456', PASSWORD_DEFAULT);
+    $ins = $db->prepare("
+        INSERT INTO users (
+            saram, name, war_name, grade, section_id, birth_date, specialty, email,
+            password, is_admin, identidade, cpf, praca, ult_promocao, apresentacao_dtcea,
+            escala, person_type, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 0, 'MILITAR', NOW(), NOW())
+    ");
+    $ins->execute([
+        $saram !== '' ? $saram : $cleanCpf,
+        $nome,
+        $warName,
+        $grade !== '' ? $grade : 'MILITAR',
+        $birthDate,
+        $specialty,
+        $email,
+        $hash,
+        $identidade,
+        $cpf,
+        $praca,
+        $ultPromocao,
+        $apresentacao
+    ]);
+    return (int)$db->lastInsertId();
+}
 

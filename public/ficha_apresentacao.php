@@ -110,8 +110,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 trim((string)($_POST['restricao_medicamento_qual'] ?? '')),
             ];
 
+            $fichaDataForSync = [
+                'data_apresentacao' => $dataApresentacao,
+                'nome_completo'     => mb_strtoupper($nomeCompleto, 'UTF-8'),
+                'nome_guerra'       => mb_strtoupper(trim((string)($_POST['nome_guerra'] ?? '')), 'UTF-8'),
+                'posto_grad'        => mb_strtoupper(trim((string)($_POST['posto_grad'] ?? '')), 'UTF-8'),
+                'especialidade'     => mb_strtoupper(trim((string)($_POST['especialidade'] ?? '')), 'UTF-8'),
+                'identidade'        => trim((string)($_POST['identidade'] ?? '')),
+                'cpf'               => trim((string)($_POST['cpf'] ?? '')),
+                'emails'            => trim((string)($_POST['emails'] ?? '')),
+                'saram'             => trim((string)($_POST['saram'] ?? '')),
+                'data_nascimento'   => parseNullableDate($_POST['data_nascimento'] ?? ''),
+                'data_praca'        => parseNullableDate($_POST['data_praca'] ?? ''),
+                'ult_promocao'      => parseNullableDate($_POST['ult_promocao'] ?? ''),
+            ];
+
             try {
                 if ($action === 'update' && $postId > 0) {
+                    $stUid = $db->prepare("SELECT user_id FROM fichas_apresentacao WHERE id = ?");
+                    $stUid->execute([$postId]);
+                    $existingUid = (int)$stUid->fetchColumn();
+                    $linkedUserId = upsertMilitarFromFicha($db, $fichaDataForSync, $existingUid);
+
+                    $params[] = $linkedUserId;
                     $params[] = $postId;
                     $stmt = $db->prepare("UPDATE fichas_apresentacao SET
                         data_apresentacao = ?, nome_completo = ?, nome_guerra = ?, posto_grad = ?, especialidade = ?,
@@ -120,13 +141,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         dependentes = ?, rc_ra = ?, vacina_covid = ?, vacina_covid_doses = ?, pis_pasep = ?, tipo_sanguineo = ?,
                         antiga_om = ?, arranchado = ?, telefone_antiga_om = ?, data_nascimento = ?, data_praca = ?, ult_promocao = ?,
                         acidente_avisar_nome = ?, acidente_parentesco = ?, acidente_endereco = ?, acidente_tel_fixo = ?, acidente_tel_celular = ?,
-                        restricao_medicamento = ?, restricao_medicamento_qual = ?
+                        restricao_medicamento = ?, restricao_medicamento_qual = ?, user_id = ?
                         WHERE id = ?");
                     $stmt->execute($params);
                     header("Location: ficha_apresentacao.php?msg=updated&highlight=" . $postId);
                     exit;
                 } else {
+                    $linkedUserId = upsertMilitarFromFicha($db, $fichaDataForSync, 0);
                     $params[] = $user['id'];
+                    $params[] = $linkedUserId;
                     $stmt = $db->prepare("INSERT INTO fichas_apresentacao (
                         data_apresentacao, nome_completo, nome_guerra, posto_grad, especialidade,
                         endereco, cidade, cep, tel_fixo, tel_celular, tel_recado, responsavel_recado,
@@ -134,8 +157,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         dependentes, rc_ra, vacina_covid, vacina_covid_doses, pis_pasep, tipo_sanguineo,
                         antiga_om, arranchado, telefone_antiga_om, data_nascimento, data_praca, ult_promocao,
                         acidente_avisar_nome, acidente_parentesco, acidente_endereco, acidente_tel_fixo, acidente_tel_celular,
-                        restricao_medicamento, restricao_medicamento_qual, registrado_por
-                    ) VALUES (" . implode(',', array_fill(0, 40, '?')) . ")");
+                        restricao_medicamento, restricao_medicamento_qual, registrado_por, user_id
+                    ) VALUES (" . implode(',', array_fill(0, 41, '?')) . ")");
                     $stmt->execute($params);
                     $newId = (int)$db->lastInsertId();
                     if ($returnMode === 'kiosk') {
@@ -181,6 +204,8 @@ if ($mode === 'kiosk' && $savedId > 0) {
 $search = trim((string)($_GET['q'] ?? ''));
 $fichas = [];
 if ($mode === 'panel') {
+    syncMilitaresComFichas($db);
+
     if ($search !== '') {
         $like = '%' . $search . '%';
         $stmt = $db->prepare("
@@ -188,7 +213,7 @@ if ($mode === 'panel') {
             FROM fichas_apresentacao f
             LEFT JOIN users u ON f.registrado_por = u.id
             WHERE f.nome_completo LIKE ? OR f.nome_guerra LIKE ? OR f.saram LIKE ? OR f.posto_grad LIKE ?
-            ORDER BY f.created_at DESC, f.id DESC
+            ORDER BY f.nome_completo ASC, f.id DESC
         ");
         $stmt->execute([$like, $like, $like, $like]);
     } else {
@@ -196,8 +221,8 @@ if ($mode === 'panel') {
             SELECT f.*, u.war_name AS reg_war_name, u.grade AS reg_grade
             FROM fichas_apresentacao f
             LEFT JOIN users u ON f.registrado_por = u.id
-            ORDER BY f.created_at DESC, f.id DESC
-            LIMIT 100
+            ORDER BY f.created_at DESC, f.nome_completo ASC
+            LIMIT 500
         ");
     }
     $fichas = $stmt->fetchAll();
