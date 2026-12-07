@@ -1,12 +1,12 @@
 <?php
 // ficha_apresentacao.php
-// Formulário Digital de Apresentação de Militar Recém-Chegado & Painel SSTI
+// Formulário Digital de Apresentação de Militar Recém-Chegado & Painel da Secretaria
 
 require_once __DIR__ . '/auth.php';
-requireSstiOrAdmin();
+requireSecretariaOrAdmin();
 
 $user = getCurrentUser();
-$isAuxiliarSsti = ($user['perfil'] === 'auxiliar');
+$isAuxiliarSecretaria = ($user['perfil'] === 'auxiliar');
 $mode = $_GET['mode'] ?? 'panel'; // 'panel', 'kiosk', 'edit'
 $editId = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $savedId = isset($_GET['saved_id']) ? (int)$_GET['saved_id'] : 0;
@@ -177,7 +177,7 @@ if ($mode === 'kiosk' && $savedId > 0) {
     $fichaSaved = $stmt->fetch();
 }
 
-// Buscar lista de fichas para o Painel SSTI
+// Buscar lista de fichas para o Painel da Secretaria
 $search = trim((string)($_GET['q'] ?? ''));
 $fichas = [];
 if ($mode === 'panel') {
@@ -521,8 +521,8 @@ function fval($arr, $key, $default = '') {
                 <p>Preenchimento digital do militar recém-chegado à Unidade</p>
             </div>
         </div>
-        <a href="ficha_apresentacao.php" class="btn-outline-light" title="Área do Auxiliar SSTI">
-            ← Painel SSTI
+        <a href="ficha_apresentacao.php" class="btn-outline-light" title="Área da Secretaria">
+            ← Painel da Secretaria
         </a>
     </header>
 <?php else: ?>
@@ -536,7 +536,7 @@ function fval($arr, $key, $default = '') {
             </div>
         </div>
         <nav class="nav-menu">
-            <?php if (!$isAuxiliarSsti): ?>
+            <?php if (!$isAuxiliarSecretaria): ?>
                 <?php if ($user['perfil'] === 'admin'): ?>
                     <a href="visaogeral.php" class="nav-link">Visão Geral</a>
                 <?php endif; ?>
@@ -575,9 +575,12 @@ function fval($arr, $key, $default = '') {
             <h2>Ficha de Apresentação Registrada!</h2>
             <p>
                 Obrigado, <strong><?= sanitize(trim(($fichaSaved['posto_grad'] ? $fichaSaved['posto_grad'] . ' ' : '') . ($fichaSaved['nome_guerra'] ?: $fichaSaved['nome_completo']))) ?></strong>.<br>
-                Seus dados foram salvos com sucesso. Por favor, informe ao auxiliar da <strong>SSTI</strong> para emissão do PDF.
+                Seus dados foram salvos com sucesso. Por favor, informe à <strong>Secretaria</strong> para impressão ou emissão do PDF.
             </p>
             <div class="kiosk-success-actions">
+                <a href="ficha_apresentacao_pdf.php?id=<?= (int)$fichaSaved['id'] ?>&print=1" target="_blank" class="btn-sm btn-secondary-solid" style="padding:12px 22px; font-size:1rem;">
+                    🖨️ Imprimir Ficha
+                </a>
                 <a href="ficha_apresentacao_pdf.php?id=<?= (int)$fichaSaved['id'] ?>" target="_blank" class="btn-sm btn-pdf" style="padding:12px 22px; font-size:1rem;">
                     📄 Gerar PDF da Ficha
                 </a>
@@ -585,7 +588,7 @@ function fval($arr, $key, $default = '') {
                     + Preencher Outra Ficha
                 </a>
                 <a href="ficha_apresentacao.php" class="btn-secondary-solid">
-                    Ir para Painel SSTI
+                    Ir para Painel da Secretaria
                 </a>
             </div>
         </div>
@@ -871,10 +874,10 @@ function fval($arr, $key, $default = '') {
         </form>
 
     <?php else: ?>
-        <!-- Painel do Auxiliar SSTI -->
+        <!-- Painel da Secretaria -->
         <div class="ssti-hero">
             <div>
-                <h2>📋 Ficha Digital de Apresentação — SSTI</h2>
+                <h2>📋 Ficha Digital de Apresentação — Secretaria</h2>
                 <p>Gerencie as fichas preenchidas pelos militares recém-chegados ou abra o modo quiosque para o usuário preencher.</p>
             </div>
             <div class="ssti-actions">
@@ -958,6 +961,9 @@ function fval($arr, $key, $default = '') {
                                         <?= $item['created_at'] ? date('d/m/Y H:i', strtotime($item['created_at'])) : '-' ?>
                                     </td>
                                     <td style="text-align:right; white-space:nowrap;">
+                                        <a href="ficha_apresentacao_pdf.php?id=<?= (int)$item['id'] ?>&print=1" target="_blank" class="btn-sm btn-secondary-solid" style="padding:7px 12px; font-size:0.84rem;">
+                                            🖨️ Imprimir
+                                        </a>
                                         <a href="ficha_apresentacao_pdf.php?id=<?= (int)$item['id'] ?>" target="_blank" class="btn-sm btn-pdf">
                                             📄 Gerar PDF
                                         </a>

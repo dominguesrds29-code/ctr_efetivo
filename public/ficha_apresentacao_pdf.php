@@ -3,7 +3,7 @@
 // Versão oficial A4 da Ficha de Dados Pessoais de Apresentação para geração de PDF
 
 require_once __DIR__ . '/auth.php';
-requireSstiOrAdmin();
+requireSecretariaOrAdmin();
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 if ($id <= 0) {
@@ -142,10 +142,10 @@ $fileTitle = 'Ficha_Apresentacao_' . preg_replace('/[^A-Za-z0-9_-]/', '_', $fich
         }
         table.ficha-grid td {
             border: 1px solid #000;
-            padding: 4px 6px;
+            padding: 3px 6px;
             vertical-align: middle;
-            font-size: 9.8pt;
-            height: 23px;
+            font-size: 9.5pt;
+            height: 21px;
             word-wrap: break-word;
         }
         .lbl {
@@ -177,6 +177,32 @@ $fileTitle = 'Ficha_Apresentacao_' . preg_replace('/[^A-Za-z0-9_-]/', '_', $fich
             font-weight: bold;
             font-family: Arial, sans-serif;
         }
+        .signature-section {
+            margin-top: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 26px;
+            font-size: 10pt;
+            page-break-inside: avoid;
+        }
+        .signature-date {
+            width: 100%;
+            text-align: right;
+        }
+        .signature-line-box {
+            width: 340px;
+            text-align: center;
+        }
+        .signature-line {
+            border-top: 1px solid #000;
+            padding-top: 5px;
+            font-weight: bold;
+        }
+        .signature-sub {
+            font-size: 9pt;
+            font-style: italic;
+        }
 
         @media print {
             body {
@@ -202,8 +228,8 @@ $fileTitle = 'Ficha_Apresentacao_' . preg_replace('/[^A-Za-z0-9_-]/', '_', $fich
         <strong>Pré-visualização Oficial (A4)</strong> — Use o botão ao lado e selecione <em>"Salvar como PDF"</em> ou imprima diretamente.
     </div>
     <div class="actions">
-        <a href="ficha_apresentacao.php" class="btn-tool btn-back">← Painel SSTI</a>
-        <button type="button" onclick="window.print()" class="btn-tool btn-print">📄 Salvar PDF / Imprimir</button>
+        <a href="ficha_apresentacao.php" class="btn-tool btn-back">← Painel da Secretaria</a>
+        <button type="button" onclick="window.print()" class="btn-tool btn-print">🖨️ Imprimir / Salvar PDF</button>
     </div>
 </div>
 
@@ -388,7 +414,27 @@ $fileTitle = 'Ficha_Apresentacao_' . preg_replace('/[^A-Za-z0-9_-]/', '_', $fich
             <td colspan="5" class="val"><?= pdfVal($ficha['restricao_medicamento_qual']) ?></td>
         </tr>
     </table>
+
+    <div class="signature-section">
+        <div class="signature-date">
+            São José dos Campos, _____ de ________________________ de _________.
+        </div>
+        <div class="signature-line-box">
+            <div class="signature-line">
+                <?= pdfVal(trim(($ficha['posto_grad'] ? $ficha['posto_grad'] . ' ' : '') . $ficha['nome_completo'])) ?>
+            </div>
+            <div class="signature-sub">Assinatura do Militar</div>
+        </div>
+    </div>
 </div>
+
+<?php if (!empty($_GET['print'])): ?>
+<script>
+    window.addEventListener('load', function() {
+        setTimeout(function() { window.print(); }, 250);
+    });
+</script>
+<?php endif; ?>
 
 </body>
 </html>

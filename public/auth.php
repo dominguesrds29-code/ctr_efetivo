@@ -8,13 +8,14 @@ function isLoggedIn() {
     return isset($_SESSION['user_id']);
 }
 
-function isAuxiliarSSTI() {
+function isAuxiliarSecretaria() {
     $secId = (int)($_SESSION['user_secao_id'] ?? 0);
     $secNome = $_SESSION['user_secao'] ?? '';
     $secCode = $_SESSION['user_secao_code'] ?? '';
-    return $secId === 15
-        || stripos($secNome, 'INFORM') !== false
-        || stripos($secCode, 'SSTI') !== false;
+    return in_array($secId, [4, 9], true)
+        || stripos($secNome, 'SECRETARIA') !== false
+        || stripos($secCode, 'SEC_') !== false
+        || stripos($secCode, 'SECSO') !== false;
 }
 
 function requireLogin() {
@@ -24,7 +25,7 @@ function requireLogin() {
     }
 
     if (isset($_SESSION['user_perfil']) && $_SESSION['user_perfil'] === 'auxiliar') {
-        if (isAuxiliarSSTI()) {
+        if (isAuxiliarSecretaria()) {
             header("Location: ficha_apresentacao.php");
             exit;
         }
@@ -35,7 +36,7 @@ function requireLogin() {
     }
 }
 
-function requireSstiOrAdmin() {
+function requireSecretariaOrAdmin() {
     if (!isLoggedIn()) {
         header("Location: login.php");
         exit;
@@ -45,21 +46,21 @@ function requireSstiOrAdmin() {
     if ($perfil === 'admin') {
         return;
     }
-    if ($perfil === 'auxiliar' && isAuxiliarSSTI()) {
+    if ($perfil === 'auxiliar' && isAuxiliarSecretaria()) {
         return;
     }
     if ($perfil === 'chefia') {
-        header("Location: dashboard.php?error=" . urlencode("Acesso restrito aos auxiliares da SSTI ou Administração."));
+        header("Location: dashboard.php?error=" . urlencode("Acesso restrito à Secretaria ou Administração."));
         exit;
     }
     if ($perfil === 'encarregado') {
-        header("Location: index.php?error=" . urlencode("Acesso restrito aos auxiliares da SSTI ou Administração."));
+        header("Location: index.php?error=" . urlencode("Acesso restrito à Secretaria ou Administração."));
         exit;
     }
 
     session_unset();
     session_destroy();
-    header("Location: login.php?error=" . urlencode("Acesso restrito aos auxiliares da SSTI ou perfil autorizado."));
+    header("Location: login.php?error=" . urlencode("Acesso restrito à Secretaria ou perfil autorizado."));
     exit;
 }
 

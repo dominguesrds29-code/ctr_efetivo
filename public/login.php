@@ -65,14 +65,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     } catch (Exception $e) {}
                 }
 
-                // O perfil Auxiliar só acessa se for da SSTI (Ficha de Apresentação)
-                $isSstiAuxiliar = ($perfil === 'auxiliar') && (
-                    (int)$user['section_id'] === 15
-                    || stripos($user['secao_nome'] ?? '', 'INFORM') !== false
-                    || stripos($user['secao_code'] ?? '', 'SSTI') !== false
+                // O perfil Auxiliar só acessa se for da Secretaria (Ficha de Apresentação)
+                $isSecretariaAuxiliar = ($perfil === 'auxiliar') && (
+                    in_array((int)$user['section_id'], [4, 9], true)
+                    || stripos($user['secao_nome'] ?? '', 'SECRETARIA') !== false
+                    || stripos($user['secao_code'] ?? '', 'SEC_') !== false
+                    || stripos($user['secao_code'] ?? '', 'SECSO') !== false
                 );
 
-                if ($perfil === 'auxiliar' && !$isSstiAuxiliar) {
+                if ($perfil === 'auxiliar' && !$isSecretariaAuxiliar) {
                     $nomeMilitar = formatarNomeMilitar($user);
                     $error = "Prezado(a) " . $nomeMilitar . ", o perfil de Auxiliar não possui permissão de acesso ao sistema de Controle de Efetivo. Caso necessite de acesso, favor solicitar à Chefia ou Administração do DTCEA-SJ.";
                 } else {
@@ -85,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['user_secao'] = $user['secao_nome'];
                     $_SESSION['user_secao_code'] = $user['secao_code'] ?? '';
 
-                    if ($isSstiAuxiliar) {
+                    if ($isSecretariaAuxiliar) {
                         header("Location: ficha_apresentacao.php");
                     } elseif ($perfil === 'admin') {
                         header("Location: visaogeral.php");
