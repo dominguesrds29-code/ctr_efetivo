@@ -605,7 +605,7 @@ function printStatusBg($st) {
         <!-- Assinaturas -->
         <div class="signatures">
             <div class="sig-box">
-                <div class="sig-line"><?= sanitize($user['nome']) ?></div>
+                <div class="sig-line">SO R1 Milton</div>
                 <div>Responsável pelo Controle de Efetivo</div>
             </div>
             <div class="sig-box">
