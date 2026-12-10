@@ -13,9 +13,9 @@ document.addEventListener('DOMContentLoaded', () => {
         // Remover classes de cores anteriores
         select.className = 'status-select';
         
-        if (['p', 'ea', 'ho', 'o'].includes(val)) {
+        if (['p', 'ea', 'ho', 'o', 'pa', 'pb'].includes(val)) {
             select.classList.add('p'); // Presentes
-        } else if (['a', 'pa', 'pb'].includes(val)) {
+        } else if (['a', 'fa', 'fb'].includes(val)) {
             select.classList.add('a'); // Ausentes / Faltas
         } else if (['f'].includes(val)) {
             select.classList.add('f'); // Férias

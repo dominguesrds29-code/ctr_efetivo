@@ -175,6 +175,10 @@ $errorMsg = sanitize($_GET['error'] ?? '');
                 <div class="legend-item"><span class="legend-color c">M</span> Missão</div>
                 <div class="legend-item"><span class="legend-color p">HO</span> Home Office</div>
                 <div class="legend-item"><span class="legend-color p">EA</span> Expediente Admin</div>
+                <div class="legend-item"><span class="legend-color p">PA</span> Falert A (Presente)</div>
+                <div class="legend-item"><span class="legend-color p">PB</span> Falert B (Presente)</div>
+                <div class="legend-item"><span class="legend-color a">FA</span> Falert A (Ausente)</div>
+                <div class="legend-item"><span class="legend-color a">FB</span> Falert B (Ausente)</div>
                 <div class="legend-item"><span class="legend-color sv">TWR</span> Escala TWR</div>
             </div>
         </div>

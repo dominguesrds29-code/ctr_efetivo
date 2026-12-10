@@ -35,8 +35,8 @@ try {
     // 2. Indicadores Gerais do Dia
     $stmtPresenca = $db->prepare("
         SELECT 
-            SUM(CASE WHEN p.status IN ('P', 'EA', 'HO', 'O') THEN 1 ELSE 0 END) AS presentes,
-            SUM(CASE WHEN p.status IN ('A', 'PA', 'PB') THEN 1 ELSE 0 END) AS ausentes,
+            SUM(CASE WHEN p.status IN ('P', 'EA', 'HO', 'O', 'PA', 'PB') THEN 1 ELSE 0 END) AS presentes,
+            SUM(CASE WHEN p.status IN ('A', 'FA', 'FB') THEN 1 ELSE 0 END) AS ausentes,
             SUM(CASE WHEN p.status = 'F' THEN 1 ELSE 0 END) AS ferias,
             SUM(CASE WHEN p.status IN ('DM', 'INS', 'LPM', 'D', 'DP') THEN 1 ELSE 0 END) AS dm,
             SUM(CASE WHEN p.status IN ('C', 'M', 'SV', 'SSV', 'FS', 'FM', 'FR') THEN 1 ELSE 0 END) AS afastados_outros
@@ -63,8 +63,8 @@ try {
         SELECT 
             s.`$secCol` AS secao,
             COUNT(u.id) AS total_secao,
-            SUM(CASE WHEN p.status IN ('P', 'EA', 'HO', 'O') THEN 1 ELSE 0 END) AS presentes_secao,
-            SUM(CASE WHEN p.status IS NOT NULL AND p.status != '' AND p.status NOT IN ('P', 'EA', 'HO', 'O') THEN 1 ELSE 0 END) AS ausentes_secao
+            SUM(CASE WHEN p.status IN ('P', 'EA', 'HO', 'O', 'PA', 'PB') THEN 1 ELSE 0 END) AS presentes_secao,
+            SUM(CASE WHEN p.status IS NOT NULL AND p.status != '' AND p.status NOT IN ('P', 'EA', 'HO', 'O', 'PA', 'PB') THEN 1 ELSE 0 END) AS ausentes_secao
         FROM users u
         JOIN `$secTable` s ON u.section_id = s.id
         LEFT JOIN presencas p ON u.id = p.militar_id AND p.data = ?
@@ -88,7 +88,7 @@ try {
         WHERE p.data = ? 
           AND p.status IS NOT NULL
           AND p.status != ''
-          AND p.status NOT IN ('P', 'EA', 'HO', 'O')
+          AND p.status NOT IN ('P', 'EA', 'HO', 'O', 'PA', 'PB')
           AND u.deleted_at IS NULL 
           $filterExpediente
         ORDER BY p.status ASC, secao ASC, u.name ASC
@@ -547,7 +547,7 @@ try {
                         <?php foreach ($listaAfastados as $af):
                             $st = $af['status'];
                             $desc = $statusList[$st] ?? $st;
-                            $bCls = in_array($st, ['A', 'PA', 'PB'], true) ? 'aus' : ($st === 'F' ? 'fer' : '');
+                            $bCls = in_array($st, ['A', 'FA', 'FB'], true) ? 'aus' : ($st === 'F' ? 'fer' : '');
                         ?>
                             <div class="afastado-item">
                                 <div>

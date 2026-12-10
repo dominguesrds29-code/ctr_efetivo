@@ -557,8 +557,8 @@ body {
     background-color: var(--primary-light); /* Fallback default */
 }
 
-.legend-color.p, .legend-color.ea, .legend-color.ho, .legend-color.o { background-color: var(--success); }
-.legend-color.a, .legend-color.pa, .legend-color.pb { background-color: var(--danger); }
+.legend-color.p, .legend-color.ea, .legend-color.ho, .legend-color.o, .legend-color.pa, .legend-color.pb { background-color: var(--success); }
+.legend-color.a, .legend-color.fa, .legend-color.fb { background-color: var(--danger); }
 .legend-color.f { background-color: var(--info); }
 .legend-color.dm, .legend-color.ins, .legend-color.lpm, .legend-color.dp { background-color: var(--warning); }
 .legend-color.sv, .legend-color.ssv, .legend-color.fs, .legend-color.twr { background-color: #805AD5; }
@@ -579,8 +579,8 @@ body {
     max-width: 100%;
 }
 
-.status-badge.p, .status-badge.ea, .status-badge.ho, .status-badge.o { background-color: var(--success); }
-.status-badge.a, .status-badge.pa, .status-badge.pb { background-color: var(--danger); }
+.status-badge.p, .status-badge.ea, .status-badge.ho, .status-badge.o, .status-badge.pa, .status-badge.pb { background-color: var(--success); }
+.status-badge.a, .status-badge.fa, .status-badge.fb { background-color: var(--danger); }
 .status-badge.f { background-color: var(--info); }
 .status-badge.dm, .status-badge.ins, .status-badge.lpm, .status-badge.dp { background-color: var(--warning); }
 .status-badge.sv, .status-badge.ssv, .status-badge.fs { background-color: #805AD5; }

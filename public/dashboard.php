@@ -35,8 +35,8 @@ try {
     // 2. Presença Geral do dia Selecionado (Apenas Expediente)
     $stmtPresenca = $db->prepare("
         SELECT 
-            SUM(CASE WHEN p.status IN ('P', 'EA', 'HO', 'O') THEN 1 ELSE 0 END) as presentes,
-            SUM(CASE WHEN p.status IN ('A', 'PA', 'PB') THEN 1 ELSE 0 END) as ausentes,
+            SUM(CASE WHEN p.status IN ('P', 'EA', 'HO', 'O', 'PA', 'PB') THEN 1 ELSE 0 END) as presentes,
+            SUM(CASE WHEN p.status IN ('A', 'FA', 'FB') THEN 1 ELSE 0 END) as ausentes,
             SUM(CASE WHEN p.status = 'F' THEN 1 ELSE 0 END) as ferias,
             SUM(CASE WHEN p.status IN ('DM', 'INS', 'LPM', 'D', 'DP') THEN 1 ELSE 0 END) as dm,
             SUM(CASE WHEN p.status IN ('C', 'M') THEN 1 ELSE 0 END) as afastados,
@@ -65,8 +65,8 @@ try {
         SELECT 
             s.`$secCol` as secao,
             COUNT(u.id) as total_secao,
-            SUM(CASE WHEN p.status IN ('P', 'EA', 'HO', 'O') THEN 1 ELSE 0 END) as presentes_secao,
-            SUM(CASE WHEN p.status IN ('A', 'PA', 'PB') THEN 1 ELSE 0 END) as ausentes_secao,
+            SUM(CASE WHEN p.status IN ('P', 'EA', 'HO', 'O', 'PA', 'PB') THEN 1 ELSE 0 END) as presentes_secao,
+            SUM(CASE WHEN p.status IN ('A', 'FA', 'FB') THEN 1 ELSE 0 END) as ausentes_secao,
             SUM(CASE WHEN p.status = 'F' THEN 1 ELSE 0 END) as ferias_secao,
             SUM(CASE WHEN p.status IN ('DM', 'INS', 'LPM', 'D', 'DP') THEN 1 ELSE 0 END) as dm_secao,
             SUM(CASE WHEN p.status IN ('C', 'M') THEN 1 ELSE 0 END) as afastados_secao
@@ -91,7 +91,7 @@ try {
         JOIN presencas p ON u.id = p.militar_id
         JOIN `$secTable` s ON u.section_id = s.id
         WHERE p.data = ? 
-          AND p.status NOT IN ('P', 'EA', 'HO', 'O')
+          AND p.status NOT IN ('P', 'EA', 'HO', 'O', 'PA', 'PB')
           AND u.deleted_at IS NULL 
           $filterExpediente
         ORDER BY p.status ASC, secao ASC, u.name ASC
