@@ -187,6 +187,146 @@ document.addEventListener('DOMContentLoaded', () => {
             setTimeout(() => toast.remove(), 300);
         }, 4000);
     };
+
+    // Modal de Dias Sem Expediente / Feriados (Apenas Admin)
+    const noExpModal = document.getElementById('noExpedienteModal');
+    const openNoExpBtn = document.getElementById('openNoExpedienteModalBtn');
+    const closeNoExpBtn = document.getElementById('closeNoExpedienteModalBtn');
+    const cancelNoExpBtn = document.getElementById('cancelNoExpedienteBtn');
+    const noExpForm = document.getElementById('noExpedienteForm');
+    const noExpList = document.getElementById('noExpedienteList');
+
+    const escapeHtml = (str) => {
+        const div = document.createElement('div');
+        div.textContent = str ?? '';
+        return div.innerHTML;
+    };
+
+    const loadNoExpedienteList = () => {
+        if (!noExpList) return;
+        noExpList.innerHTML = '<div style="color: var(--text-muted); font-size: 0.88rem;">Carregando registros...</div>';
+        fetch('api.php?action=list_no_expediente')
+            .then(res => res.json())
+            .then(data => {
+                if (!data.success) {
+                    noExpList.innerHTML = `<div style="color: var(--danger); font-size: 0.88rem;">${escapeHtml(data.message || 'Erro ao carregar.')}</div>`;
+                    return;
+                }
+                if (!data.data || data.data.length === 0) {
+                    noExpList.innerHTML = '<div style="color: var(--text-muted); font-size: 0.88rem;">Nenhum dia sem expediente registrado ainda.</div>';
+                    return;
+                }
+                noExpList.innerHTML = data.data.map(item => `
+                    <div class="holiday-list-item">
+                        <div>
+                            <strong>${escapeHtml(item.data_fmt)}</strong>
+                            <span class="holiday-item-badge">${escapeHtml(item.status)} - ${escapeHtml(item.status_desc)}</span>
+                            ${item.descricao ? `<span style="color: var(--text-muted); margin-left: 8px;">${escapeHtml(item.descricao)}</span>` : ''}
+                        </div>
+                        <button type="button" class="btn-remove-holiday" data-id="${item.id}" data-date="${escapeHtml(item.data_fmt)}">Remover</button>
+                    </div>
+                `).join('');
+
+                noExpList.querySelectorAll('.btn-remove-holiday').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.dataset.id;
+                        const dtFmt = btn.dataset.date;
+                        if (!confirm(`Remover o registro de dia sem expediente em ${dtFmt} e limpar os lançamentos dessa sigla nesta data?`)) return;
+                        btn.disabled = true;
+                        fetch('api.php?action=delete_no_expediente', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: Number(id), limpar_presencas: true })
+                        })
+                        .then(r => r.json())
+                        .then(resp => {
+                            if (resp.success) {
+                                showToast(resp.message, 'success');
+                                loadNoExpedienteList();
+                                setTimeout(() => window.location.reload(), 1200);
+                            } else {
+                                showToast(resp.message || 'Erro ao remover.', 'error');
+                                btn.disabled = false;
+                            }
+                        })
+                        .catch(() => {
+                            showToast('Erro de rede ao remover registro.', 'error');
+                            btn.disabled = false;
+                        });
+                    });
+                });
+            })
+            .catch(() => {
+                noExpList.innerHTML = '<div style="color: var(--danger); font-size: 0.88rem;">Erro de rede ao carregar registros.</div>';
+            });
+    };
+
+    const closeNoExpModal = () => {
+        if (noExpModal) {
+            noExpModal.classList.remove('show');
+            noExpModal.setAttribute('aria-hidden', 'true');
+        }
+    };
+
+    if (openNoExpBtn && noExpModal) {
+        openNoExpBtn.addEventListener('click', () => {
+            noExpModal.classList.add('show');
+            noExpModal.setAttribute('aria-hidden', 'false');
+            loadNoExpedienteList();
+        });
+    }
+    if (closeNoExpBtn) closeNoExpBtn.addEventListener('click', closeNoExpModal);
+    if (cancelNoExpBtn) cancelNoExpBtn.addEventListener('click', closeNoExpModal);
+    if (noExpModal) {
+        noExpModal.addEventListener('click', (e) => {
+            if (e.target === noExpModal) closeNoExpModal();
+        });
+    }
+
+    if (noExpForm) {
+        noExpForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const dateStart = document.getElementById('holInicio').value;
+            const dateEnd = document.getElementById('holFim').value;
+            const status = document.getElementById('holStatus').value;
+            const descricao = document.getElementById('holDescricao').value;
+            const preservar = document.getElementById('holPreservar').checked;
+            const saveBtn = document.getElementById('saveNoExpedienteBtn');
+
+            saveBtn.disabled = true;
+            const origText = saveBtn.innerText;
+            saveBtn.innerText = 'Aplicando...';
+
+            fetch('api.php?action=save_no_expediente', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    date_start: dateStart,
+                    date_end: dateEnd,
+                    status,
+                    descricao,
+                    preservar_afastamentos: preservar
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    loadNoExpedienteList();
+                    setTimeout(() => window.location.reload(), 1400);
+                } else {
+                    showToast(data.message || 'Erro ao aplicar dia sem expediente.', 'error');
+                }
+            })
+            .catch(() => {
+                showToast('Erro de rede ao salvar dia sem expediente.', 'error');
+            })
+            .finally(() => {
+                saveBtn.disabled = false;
+                saveBtn.innerText = origText;
+            });
+        });
+    }
 });
 
 // Adicionar estilos CSS para animação spin do SVG de loading

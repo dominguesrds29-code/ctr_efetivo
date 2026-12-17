@@ -1342,6 +1342,153 @@ select.form-control {
     }
 }
 
+.modal-overlay.show {
+    display: flex;
+}
+
+.btn-no-expediente {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #FFFBEB;
+    color: #92400E;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 0.92rem;
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: 1.5px solid #FCD34D;
+    cursor: pointer;
+    box-shadow: 0 2px 5px rgba(217, 119, 6, 0.12);
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.btn-no-expediente:hover {
+    background: #FEF3C7;
+    border-color: #F59E0B;
+    color: #78350F;
+    transform: translateY(-1px);
+}
+
+.holiday-banner {
+    background: linear-gradient(90deg, #FEF3C7 0%, #FFFBEB 100%);
+    border: 1px solid #FCD34D;
+    border-left: 5px solid #D97706;
+    color: #78350F;
+    padding: 12px 18px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: var(--shadow);
+}
+
+.holiday-banner-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.94rem;
+}
+
+.holiday-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.holiday-label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--primary);
+    margin-bottom: 5px;
+}
+
+.holiday-checkbox-wrap {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: #F8FAFC;
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.88rem;
+}
+
+.holiday-checkbox-wrap input[type="checkbox"] {
+    margin-top: 3px;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary);
+}
+
+.holiday-list-container {
+    max-height: 210px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.holiday-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px;
+    background: #F8FAFC;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.88rem;
+}
+
+.holiday-item-badge {
+    display: inline-block;
+    background: #FEF3C7;
+    color: #92400E;
+    font-weight: 700;
+    font-size: 0.76rem;
+    padding: 2px 8px;
+    border-radius: 6px;
+    margin-left: 6px;
+}
+
+.btn-remove-holiday {
+    background: #FEE2E2;
+    color: #991B1B;
+    border: 1px solid #FCA5A5;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.btn-remove-holiday:hover {
+    background: #EF4444;
+    color: #FFFFFF;
+}
+
+.btn-secondary-modal {
+    background: #E2E8F0;
+    color: var(--text);
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-secondary-modal:hover {
+    background: #CBD5E1;
+}
+
 
 
 

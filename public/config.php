@@ -166,6 +166,25 @@ function ensureTarefasTable($db) {
 
 ensureTarefasTable($db);
 
+function ensureDiasSemExpedienteTable($db) {
+    static $checked = false;
+    if ($checked) return;
+    try {
+        $db->exec("CREATE TABLE IF NOT EXISTS `dias_sem_expediente` (
+            `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            `data` DATE NOT NULL,
+            `status` VARCHAR(20) NOT NULL DEFAULT 'FR',
+            `descricao` VARCHAR(255) NULL,
+            `created_by` BIGINT UNSIGNED NULL,
+            `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uk_data (`data`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $checked = true;
+    } catch (Exception $e) {}
+}
+
+ensureDiasSemExpedienteTable($db);
+
 function ensureFichasApresentacaoTable($db) {
     static $checked = false;
     if ($checked) return;

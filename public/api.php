@@ -924,6 +924,187 @@ try {
         exit;
     }
 
+    // -------------------------------------------------------------
+    // 10. DIAS SEM EXPEDIENTE / FERIADOS (APENAS ADMIN)
+    // -------------------------------------------------------------
+    if ($action === 'list_no_expediente') {
+        if (!$isAdmin) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Acesso negado. Apenas administradores podem gerenciar dias sem expediente.']);
+            exit;
+        }
+        $rows = $db->query("
+            SELECT id, data, status, descricao, created_at
+            FROM dias_sem_expediente
+            ORDER BY data DESC
+            LIMIT 60
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($rows as &$r) {
+            $r['id'] = (int)$r['id'];
+            $r['data_fmt'] = formatSQLToDate($r['data']);
+            $r['status_desc'] = $statusList[$r['status']] ?? $r['status'];
+        }
+        unset($r);
+
+        echo json_encode(['success' => true, 'data' => $rows]);
+        exit;
+    }
+
+    if ($action === 'save_no_expediente' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (!$isAdmin) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Acesso negado. Apenas administradores podem registrar dias sem expediente.']);
+            exit;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true);
+        $dateStart = sanitize($input['date_start'] ?? '');
+        $dateEnd = sanitize($input['date_end'] ?? $dateStart);
+        $status = strtoupper(sanitize($input['status'] ?? 'FR'));
+        $descricao = trim((string)($input['descricao'] ?? ''));
+        $preservar = isset($input['preservar_afastamentos']) ? (bool)$input['preservar_afastamentos'] : true;
+
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateStart) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateEnd)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Informe datas válidas (início e término).']);
+            exit;
+        }
+        if (!isset($statusList[$status])) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Status selecionado é inválido.']);
+            exit;
+        }
+
+        $start = new DateTime($dateStart);
+        $end = new DateTime($dateEnd);
+        if ($start > $end) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'A data inicial deve ser anterior ou igual à data final.']);
+            exit;
+        }
+        $diffDays = (int)$start->diff($end)->days + 1;
+        if ($diffDays > 60) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'O período máximo permitido por lançamento é de 60 dias.']);
+            exit;
+        }
+
+        $sec = getSecaoInfo($db);
+        $secTable = $sec['table'];
+        $secCol = $sec['name_col'];
+
+        $filterExpediente = "
+            AND u.escala = 0 
+            AND u.section_id IS NOT NULL 
+            AND u.section_id > 1
+            AND s.id IS NOT NULL
+            AND s.id NOT IN (1, 2, 8, 10, 11)
+            AND TRIM(COALESCE(s.`$secCol`, '')) NOT IN ('Comando', 'COMANDO', 'CMD', 'Torre de Controle', 'TORRE DE CONTROLE', 'TWR', 'EMS', 'EMS1', 'EMS-1 / CMA-2', 'Sala AIS', 'SALA AIS', 'AIS', 'Sem Seção', '')
+        ";
+
+        $militaresIds = $db->query("
+            SELECT u.id
+            FROM users u
+            JOIN `$secTable` s ON u.section_id = s.id
+            WHERE u.deleted_at IS NULL $filterExpediente
+        ")->fetchAll(PDO::FETCH_COLUMN);
+
+        $preservarStatuses = ['F', 'DM', 'LPM', 'INS', 'D', 'DP', 'C', 'M', 'SV', 'SSV', 'TWR', 'FS'];
+
+        $endInclusive = clone $end;
+        $endInclusive->modify('+1 day');
+        $period = new DatePeriod($start, new DateInterval('P1D'), $endInclusive);
+
+        $db->beginTransaction();
+
+        $stmtHoliday = $db->prepare("REPLACE INTO dias_sem_expediente (data, status, descricao, created_by) VALUES (?, ?, ?, ?)");
+        $stmtExisting = $db->prepare("SELECT militar_id, status FROM presencas WHERE data = ?");
+        $stmtReplace = $db->prepare("REPLACE INTO presencas (militar_id, data, status) VALUES (?, ?, ?)");
+
+        $totalLancamentos = 0;
+        $totalPreservados = 0;
+
+        foreach ($period as $dt) {
+            $dtStr = $dt->format('Y-m-d');
+            $stmtHoliday->execute([$dtStr, $status, $descricao !== '' ? $descricao : ($statusList[$status] ?? $status), $user['id']]);
+
+            $existingMap = [];
+            if ($preservar) {
+                $stmtExisting->execute([$dtStr]);
+                foreach ($stmtExisting->fetchAll(PDO::FETCH_ASSOC) as $ex) {
+                    $existingMap[(int)$ex['militar_id']] = $ex['status'];
+                }
+            }
+
+            foreach ($militaresIds as $mid) {
+                $midInt = (int)$mid;
+                if ($preservar && isset($existingMap[$midInt]) && in_array($existingMap[$midInt], $preservarStatuses, true)) {
+                    $totalPreservados++;
+                    continue;
+                }
+                $stmtReplace->execute([$midInt, $dtStr, $status]);
+                $totalLancamentos++;
+            }
+        }
+
+        $db->commit();
+
+        $msg = "Registrado com sucesso para {$diffDays} dia(s) ({$totalLancamentos} lançamento(s) aplicado(s)";
+        if ($totalPreservados > 0) {
+            $msg .= ", {$totalPreservados} afastamento(s) prévio(s) preservado(s)";
+        }
+        $msg .= ").";
+
+        echo json_encode([
+            'success' => true,
+            'message' => $msg,
+            'dias' => $diffDays,
+            'total_lancamentos' => $totalLancamentos,
+            'total_preservados' => $totalPreservados
+        ]);
+        exit;
+    }
+
+    if ($action === 'delete_no_expediente' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (!$isAdmin) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Acesso negado. Apenas administradores podem remover dias sem expediente.']);
+            exit;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true);
+        $id = (int)($input['id'] ?? 0);
+        $limparPresencas = isset($input['limpar_presencas']) ? (bool)$input['limpar_presencas'] : true;
+
+        if ($id <= 0) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Registro inválido.']);
+            exit;
+        }
+
+        $stmtGet = $db->prepare("SELECT * FROM dias_sem_expediente WHERE id = ?");
+        $stmtGet->execute([$id]);
+        $row = $stmtGet->fetch(PDO::FETCH_ASSOC);
+
+        if (!$row) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Registro não encontrado.']);
+            exit;
+        }
+
+        $db->beginTransaction();
+        $db->prepare("DELETE FROM dias_sem_expediente WHERE id = ?")->execute([$id]);
+
+        if ($limparPresencas) {
+            $db->prepare("DELETE FROM presencas WHERE data = ? AND status = ?")->execute([$row['data'], $row['status']]);
+        }
+        $db->commit();
+
+        echo json_encode(['success' => true, 'message' => 'Dia sem expediente removido com sucesso.']);
+        exit;
+    }
+
 } catch (Exception $e) {
     if (isset($db) && $db->inTransaction()) {
         $db->rollBack();
