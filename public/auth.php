@@ -5,7 +5,32 @@
 require_once __DIR__ . '/config.php';
 
 function isLoggedIn() {
-    return isset($_SESSION['user_id']);
+    if (!isset($_SESSION['user_id'])) {
+        return false;
+    }
+
+    $timeout = defined('SESSION_TIMEOUT_SECONDS') ? (int)SESSION_TIMEOUT_SECONDS : 7200;
+    $now = time();
+    if (isset($_SESSION['last_activity']) && ($now - (int)$_SESSION['last_activity']) > $timeout) {
+        $_SESSION = [];
+        if (ini_get("session.use_cookies")) {
+            $params = session_get_cookie_params();
+            setcookie(
+                session_name(),
+                '',
+                $now - 42000,
+                $params["path"],
+                $params["domain"],
+                $params["secure"],
+                $params["httponly"]
+            );
+        }
+        session_destroy();
+        return false;
+    }
+
+    $_SESSION['last_activity'] = $now;
+    return true;
 }
 
 function isAuxiliarSecretaria() {

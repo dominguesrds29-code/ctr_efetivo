@@ -1003,11 +1003,33 @@ try {
             loadTasks();
         });
 
+        let redirectingToLogin = false;
+        async function apiFetchJson(url, options = {}) {
+            const response = await fetch(url, options);
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (_) {
+                data = {};
+            }
+            if (response.status === 401) {
+                showToast(data.message || 'Sua sessão expirou por inatividade. Redirecionando para o login...', 'error');
+                if (!redirectingToLogin) {
+                    redirectingToLogin = true;
+                    setTimeout(() => {
+                        window.location.href = 'login.php?error=' + encodeURIComponent('Sua sessão expirou por inatividade. Faça login novamente.');
+                    }, 1500);
+                }
+                return null;
+            }
+            return data;
+        }
+
         // Carregar tarefas da API
         async function loadTasks() {
             try {
-                const response = await fetch('api.php?action=list_tasks');
-                const data = await response.json();
+                const data = await apiFetchJson('api.php?action=list_tasks');
+                if (!data) return;
                 
                 if (data.success) {
                     allTasks = data.tasks || [];
@@ -1342,11 +1364,11 @@ try {
             const formData = new FormData(form);
 
             try {
-                const response = await fetch('api.php?action=save_task', {
+                const data = await apiFetchJson('api.php?action=save_task', {
                     method: 'POST',
                     body: formData
                 });
-                const data = await response.json();
+                if (!data) return;
 
                 if (data.success) {
                     showToast(data.message, 'success');
@@ -1370,11 +1392,11 @@ try {
             formData.append('id', id);
 
             try {
-                const response = await fetch('api.php?action=toggle_task_status', {
+                const data = await apiFetchJson('api.php?action=toggle_task_status', {
                     method: 'POST',
                     body: formData
                 });
-                const data = await response.json();
+                if (!data) return;
 
                 if (data.success) {
                     showToast(data.message, 'success');
@@ -1400,11 +1422,11 @@ try {
             formData.append('id', id);
 
             try {
-                const response = await fetch('api.php?action=delete_task', {
+                const data = await apiFetchJson('api.php?action=delete_task', {
                     method: 'POST',
                     body: formData
                 });
-                const data = await response.json();
+                if (!data) return;
 
                 if (data.success) {
                     showToast(data.message, 'success');

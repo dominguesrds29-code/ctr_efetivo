@@ -2,7 +2,18 @@
 // config.php
 // Configurações globais e conexão com o banco MySQL
 
+if (!defined('SESSION_TIMEOUT_SECONDS')) {
+    define('SESSION_TIMEOUT_SECONDS', 7200); // 2 horas de inatividade
+}
+
 if (session_status() === PHP_SESSION_NONE) {
+    ini_set('session.gc_maxlifetime', (string)SESSION_TIMEOUT_SECONDS);
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ]);
     session_start();
 }
 

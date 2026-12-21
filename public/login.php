@@ -85,6 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['user_secao_id'] = $user['section_id'];
                     $_SESSION['user_secao'] = $user['secao_nome'];
                     $_SESSION['user_secao_code'] = $user['secao_code'] ?? '';
+                    $_SESSION['last_activity'] = time();
 
                     if ($isSecretariaAuxiliar) {
                         header("Location: ficha_apresentacao.php");

@@ -34,6 +34,33 @@ document.addEventListener('DOMContentLoaded', () => {
         select.addEventListener('change', () => updateSelectColor(select));
     });
 
+    let redirectingToLogin = false;
+    const handleUnauthorized = (message) => {
+        const msg = message || 'Sua sessão expirou por inatividade. Redirecionando para o login...';
+        showToast(msg, 'error');
+        if (!redirectingToLogin) {
+            redirectingToLogin = true;
+            setTimeout(() => {
+                window.location.href = 'login.php?error=' + encodeURIComponent('Sua sessão expirou por inatividade. Faça login novamente.');
+            }, 1500);
+        }
+    };
+
+    const apiFetchJson = async (url, options = {}) => {
+        const res = await fetch(url, options);
+        let data = {};
+        try {
+            data = await res.json();
+        } catch (_) {
+            data = {};
+        }
+        if (res.status === 401) {
+            handleUnauthorized(data.message);
+            return null;
+        }
+        return data;
+    };
+
     // Enviar dados da chamada via AJAX
     if (saveCallBtn) {
         saveCallBtn.addEventListener('click', () => {
@@ -60,19 +87,19 @@ document.addEventListener('DOMContentLoaded', () => {
                     <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg> Salvando...`;
 
-            fetch('api.php?action=save_call', {
+            apiFetchJson('api.php?action=save_call', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({ date, presencas })
             })
-            .then(res => res.json())
             .then(data => {
+                if (!data) return;
                 if (data.success) {
                     showToast(data.message, 'success');
                 } else {
-                    showToast(data.error || data.message || 'Erro desconhecido ao salvar.', 'error');
+                    showToast(data.message || data.error || 'Erro desconhecido ao salvar.', 'error');
                 }
             })
             .catch(err => {
@@ -102,7 +129,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const originalText = btn.innerText;
             btn.innerText = 'Gravando...';
             
-            fetch('api.php?action=save_period', {
+            apiFetchJson('api.php?action=save_period', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -114,8 +141,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     date_end: dateEnd 
                 })
             })
-            .then(res => res.json())
             .then(data => {
+                if (!data) return;
                 if (data.success) {
                     showToast(data.message, 'success');
                     periodForm.reset();
@@ -124,7 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         window.location.reload();
                     }, 1500);
                 } else {
-                    showToast(data.error || data.message || 'Erro ao lançar período.', 'error');
+                    showToast(data.message || data.error || 'Erro ao lançar período.', 'error');
                 }
             })
             .catch(err => {
@@ -205,9 +232,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const loadNoExpedienteList = () => {
         if (!noExpList) return;
         noExpList.innerHTML = '<div style="color: var(--text-muted); font-size: 0.88rem;">Carregando registros...</div>';
-        fetch('api.php?action=list_no_expediente')
-            .then(res => res.json())
+        apiFetchJson('api.php?action=list_no_expediente')
             .then(data => {
+                if (!data) return;
                 if (!data.success) {
                     noExpList.innerHTML = `<div style="color: var(--danger); font-size: 0.88rem;">${escapeHtml(data.message || 'Erro ao carregar.')}</div>`;
                     return;
@@ -233,13 +260,13 @@ document.addEventListener('DOMContentLoaded', () => {
                         const dtFmt = btn.dataset.date;
                         if (!confirm(`Remover o registro de dia sem expediente em ${dtFmt} e limpar os lançamentos dessa sigla nesta data?`)) return;
                         btn.disabled = true;
-                        fetch('api.php?action=delete_no_expediente', {
+                        apiFetchJson('api.php?action=delete_no_expediente', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ id: Number(id), limpar_presencas: true })
                         })
-                        .then(r => r.json())
                         .then(resp => {
+                            if (!resp) return;
                             if (resp.success) {
                                 showToast(resp.message, 'success');
                                 loadNoExpedienteList();
@@ -297,7 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const origText = saveBtn.innerText;
             saveBtn.innerText = 'Aplicando...';
 
-            fetch('api.php?action=save_no_expediente', {
+            apiFetchJson('api.php?action=save_no_expediente', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -308,8 +335,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     preservar_afastamentos: preservar
                 })
             })
-            .then(res => res.json())
             .then(data => {
+                if (!data) return;
                 if (data.success) {
                     showToast(data.message, 'success');
                     loadNoExpedienteList();

@@ -549,10 +549,26 @@ $isAdmin = ($user && $user['perfil'] === 'admin');
         }
     }
 
+    async function apiFetchJson(url, options = {}) {
+        const response = await fetch(url, options);
+        let result = {};
+        try {
+            result = await response.json();
+        } catch (_) {
+            result = {};
+        }
+        if (response.status === 401) {
+            alert(result.message || 'Sua sessão expirou por inatividade. Você será redirecionado para a tela de login.');
+            window.location.href = 'login.php?error=' + encodeURIComponent('Sua sessão expirou por inatividade. Faça login novamente.');
+            return null;
+        }
+        return result;
+    }
+
     async function fetchPersonnel() {
         try {
-            const response = await fetch('api.php?action=list_personnel');
-            const result = await response.json();
+            const result = await apiFetchJson('api.php?action=list_personnel');
+            if (!result) return;
             if (result.success) {
                 personnelData = result.data.map(item => {
                     const p = {
@@ -1016,12 +1032,12 @@ $isAdmin = ($user && $user['perfil'] === 'admin');
         }
 
         try {
-            const response = await fetch('api.php?action=save_person', {
+            const result = await apiFetchJson('api.php?action=save_person', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
-            const result = await response.json();
+            if (!result) return false;
             if (result.success) {
                 await fetchPersonnel();
                 return true;
@@ -1057,12 +1073,12 @@ $isAdmin = ($user && $user['perfil'] === 'admin');
 
         if (confirm(`Deseja realmente DESATIVAR o militar ${p.rank} ${p.name}?\n\nEle não constará mais nas chamadas diárias e no efetivo ativo, mas suas informações ficarão preservadas para consulta no filtro "Desativados".`)) {
             try {
-                const response = await fetch('api.php?action=inactivate_person', {
+                const result = await apiFetchJson('api.php?action=inactivate_person', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ id })
                 });
-                const result = await response.json();
+                if (!result) return;
                 if (result.success) {
                     await fetchPersonnel();
                 } else {
@@ -1082,12 +1098,12 @@ $isAdmin = ($user && $user['perfil'] === 'admin');
 
         if (!showConfirm || confirm(`Deseja REATIVAR ${name} no efetivo ativo?`)) {
             try {
-                const response = await fetch('api.php?action=reactivate_person', {
+                const result = await apiFetchJson('api.php?action=reactivate_person', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ id })
                 });
-                const result = await response.json();
+                if (!result) return;
                 if (result.success) {
                     await fetchPersonnel();
                 } else {
@@ -1159,8 +1175,8 @@ $isAdmin = ($user && $user['perfil'] === 'admin');
     // Seções
     async function fetchSecoes() {
         try {
-            const response = await fetch('api.php?action=list_secoes');
-            const result = await response.json();
+            const result = await apiFetchJson('api.php?action=list_secoes');
+            if (!result) return;
             if (result.success) {
                 secoesData = result.data;
                 populateSecoesDropdown();
@@ -1252,12 +1268,12 @@ $isAdmin = ($user && $user['perfil'] === 'admin');
         if (!sigla) return alert("A sigla é obrigatória.");
 
         try {
-            const response = await fetch('api.php?action=save_secao', {
+            const result = await apiFetchJson('api.php?action=save_secao', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id, sigla, nome })
             });
-            const result = await response.json();
+            if (!result) return;
             if (result.success) {
                 resetSecaoForm();
                 await fetchSecoes();
@@ -1274,12 +1290,12 @@ $isAdmin = ($user && $user['perfil'] === 'admin');
     async function deleteSecao(id) {
         if (confirm("Tem certeza que deseja excluir esta seção?")) {
             try {
-                const response = await fetch('api.php?action=delete_secao', {
+                const result = await apiFetchJson('api.php?action=delete_secao', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ id })
                 });
-                const result = await response.json();
+                if (!result) return;
                 if (result.success) {
                     await fetchSecoes();
                     renderSecoesTable();
