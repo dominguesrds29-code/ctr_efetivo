@@ -68,68 +68,190 @@ ctr_efetivo/
 
 ## 💾 Banco de Dados (Modelagem)
 
-O banco de dados utiliza a engine **InnoDB** com codificação **utf8mb4_unicode_ci**. O modelo de dados integra as seguintes tabelas:
+O banco de dados (`efetivosj`) utiliza a engine **InnoDB** com codificação **utf8mb4_unicode_ci**. O modelo integra as tabelas compartilhadas com o SGP (`sections` e `users`) às tabelas operacionais do Controle de Efetivo (`presencas`, `fichas_apresentacao` e `tarefas_prazos`), além de tabelas auxiliares/legadas (`demandas_processos`, `prazos_criticos` e `secoes`).
 
 ```mermaid
 erDiagram
-    militares ||--o| ctr_escalas : "possui escala"
-    militares ||--o{ presencas : "registra"
-    usuarios }|--o| militares : "opcional"
-    
-    militares {
-        int id PK
-        varchar nome
-        varchar nome_guerra
-        varchar posto_grad
-        varchar secao
+    sections ||--o{ users : "lotação (section_id)"
+    sections ||--o{ tarefas_prazos : "vinculada a (secao_id)"
+
+    users ||--o{ presencas : "registra chamada (militar_id)"
+    users ||--o{ fichas_apresentacao : "titular (user_id)"
+    users ||--o{ fichas_apresentacao : "registrado por (registrado_por)"
+    users ||--o{ tarefas_prazos : "responsável (responsavel_id)"
+    users ||--o{ tarefas_prazos : "criador (criado_por)"
+    users ||--o{ demandas_processos : "responsável (responsavel_militar_id)"
+    users ||--o{ prazos_criticos : "responsável (responsavel_militar_id)"
+
+    sections {
+        bigint id PK
+        varchar name
+        varchar extension_line
+        varchar code
+        varchar email
+        varchar build
+        timestamp created_at
+        timestamp updated_at
     }
 
-    ctr_escalas {
-        int militar_id PK, FK
-        tinyint escala "0 = Admin, 1 = Operacional"
-    }
-
-    usuarios {
-        int id PK
-        varchar usuario UK
-        varchar senha_hash
-        varchar nome
-        enum perfil "encarregado, chefia, admin"
-        varchar secao
+    users {
+        bigint id PK
+        varchar saram
+        varchar name
+        varchar war_name
+        varchar grade
+        bigint section_id FK
+        date birth_date
+        varchar specialty
+        varchar email UK
+        varchar avatar
+        timestamp email_verified_at
+        varchar password
+        tinyint is_admin
+        varchar remember_token
+        varchar cpf
+        varchar identidade
+        date praca
+        date ult_promocao
+        date apresentacao_dtcea
+        date data_insp_saude
+        date validade_insp_saude
+        text observacoes
+        tinyint escala "0=Admin, 1=Operacional"
+        date prorrogacao
+        enum person_type "MILITAR, CIVIL"
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
     }
 
     presencas {
-        int id PK
-        int militar_id FK
-        date data
+        bigint id PK
+        bigint militar_id FK "FK física -> users.id (CASCADE)"
+        date data "UK (militar_id, data)"
         varchar status
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    fichas_apresentacao {
+        bigint id PK
+        bigint user_id FK
+        date data_apresentacao
+        varchar nome_completo
+        varchar nome_guerra
+        varchar posto_grad
+        varchar especialidade
+        varchar endereco
+        varchar cidade
+        varchar cep
+        varchar tel_fixo
+        varchar tel_celular
+        varchar tel_recado
+        varchar responsavel_recado
+        varchar identidade
+        varchar cpf
+        varchar emails
+        varchar saram
+        varchar banco_nome
+        varchar banco_numero
+        varchar agencia
+        varchar conta_corrente
+        text dependentes
+        varchar rc_ra
+        varchar vacina_covid
+        varchar vacina_covid_doses
+        varchar pis_pasep
+        varchar tipo_sanguineo
+        varchar antiga_om
+        varchar arranchado
+        varchar telefone_antiga_om
+        date data_nascimento
+        date data_praca
+        date ult_promocao
+        varchar acidente_avisar_nome
+        varchar acidente_parentesco
+        varchar acidente_endereco
+        varchar acidente_tel_fixo
+        varchar acidente_tel_celular
+        varchar restricao_medicamento
+        varchar restricao_medicamento_qual
+        bigint registrado_por FK
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    tarefas_prazos {
+        bigint id PK
+        varchar titulo
+        text descricao
+        date data_limite
+        time hora_limite
+        tinyint is_periodica
+        enum periodicidade "nenhuma, semanal, quinzenal, mensal, anual"
+        varchar dia_lembrete
+        int lembrete_antecedencia_dias
+        enum prioridade "baixa, media, alta, critica"
+        enum status "pendente, em_andamento, concluida, cancelada"
+        varchar categoria
+        bigint secao_id FK
+        bigint responsavel_id FK
+        bigint criado_por FK
+        datetime concluido_em
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    demandas_processos {
+        int id PK
+        varchar titulo
+        text descricao
+        varchar tipo
+        varchar etiqueta
+        bigint responsavel_militar_id FK
+        varchar responsavel_nome
+        varchar status
+        int progresso
+        varchar horario_previsto
+        date data_registro
+        int ordem
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    prazos_criticos {
+        int id PK
+        varchar titulo
+        text descricao
+        varchar orgao_destino
+        bigint responsavel_militar_id FK
+        varchar responsavel_nome
+        date data_limite
+        time hora_limite
+        varchar nivel_urgencia
+        varchar status
+        timestamp created_at
+        timestamp updated_at
     }
 ```
 
 ### Detalhamento das Tabelas
 
-1.  **`militares`** (Tabela compartilhada/adaptada do SGP)
-    *   `id`: Identificador único (Chave Primária).
-    *   `nome`: Nome completo do militar.
-    *   `nome_guerra`: Nome de guerra utilizado.
-    *   `posto_grad`: Posto ou Graduação (ex: SO, 1S, 2S, CB, S1).
-    *   `secao`: Seção atual do militar (ex: ELETROMECÂNICA, SSTI, TWR, AIS, EMS).
-2.  **`ctr_escalas`**
-    *   `militar_id`: ID do militar (Chave Primária e Estrangeira).
-    *   `escala`: Define se o regime é administrativo (`0`) ou escala operacional (`1`).
-3.  **`usuarios`**
-    *   `id`: Identificador do operador do sistema.
-    *   `usuario`: Login único no sistema.
-    *   `senha_hash`: Senha criptografada utilizando a função `password_hash()` do PHP.
-    *   `nome`: Nome completo do operador.
-    *   `perfil`: Regra de acesso (`encarregado`, `chefia`, `admin`).
-    *   `secao`: Seção do operador (se atribuída, restringe o lançamento apenas para militares dessa seção).
-4.  **`presencas`**
-    *   `id`: Identificador único do registro.
-    *   `militar_id`: ID do militar (Chave Estrangeira).
-    *   `data`: Data da presença/afastamento.
-    *   `status`: Código representativo da situação militar do dia (ver legenda).
-    *   *Índice Único*: Uma constraint garante que não haverá duplicidade de status para um mesmo militar no mesmo dia (`militar_id` + `data`).
+1. **`sections`** (e fallback legado **`secoes`**)
+   * Armazena as 15 seções do DTCEA-SJ (`id`, `name`, `extension_line`, `code`, `email`, `build`).
+2. **`users`** (Tabela compartilhada com o SGP)
+   * Centraliza os dados pessoais, militares/funcionais (`saram`, `name`, `war_name`, `grade`, `section_id`, `escala`, `person_type`, inspeção de saúde, datas de carreira) e credenciais de acesso (`email`, `password`, `is_admin`).
+3. **`presencas`**
+   * Registra a chamada diária (`militar_id`, `data`, `status`).
+   * Possui chave estrangeira física (`militar_id` → `users.id` com `ON DELETE CASCADE`) e índice único composto `uk_militar_data` (`militar_id`, `data`).
+4. **`fichas_apresentacao`**
+   * Armazena os dados completos da ficha de apresentação de militares recém-apresentados/efetivo.
+   * Relaciona-se logicamente com `users` via `user_id` (titular) e `registrado_por` (operador que registrou).
+5. **`tarefas_prazos`**
+   * Gerencia tarefas, prazos e lembretes periódicos por seção e responsável.
+   * Relaciona-se logicamente com `sections` (`secao_id`) e `users` (`responsavel_id`, `criado_por`).
+6. **`demandas_processos`** e **`prazos_criticos`**
+   * Tabelas presentes no banco `efetivosj` com vínculo lógico para `users` (`responsavel_militar_id`), atualmente sem uso ativo nas páginas PHP em `public/`.
 
 ---
 
@@ -233,8 +355,10 @@ O sistema opera com uma lista padronizada de situações diárias do efetivo:
 | **HO** | Home Office | Presença Regular |
 | **O** | Operacional | Presença Regular |
 | **A** | Ausente | Falta / Pendência |
-| **PA** | Falert A | Falta / Pendência |
-| **PB** | Falert B | Falta / Pendência |
+| **PA** | Falert A | Presença Regular |
+| **PB** | Falert B | Presença Regular |
+| **FA** | Falert A (Ausente no momento) | Falta / Pendência |
+| **FB** | Falert B (Ausente no momento) | Falta / Pendência |
 | **F** | Férias | Afastamento Planejado |
 | **DM** | Dispensa Médica | Dispensa / Saúde |
 | **LPM** | Licença | Dispensa / Saúde |
